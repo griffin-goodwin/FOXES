@@ -15,7 +15,7 @@ do Part 4:
   Routed through Google ADK's LiteLLM integration
   (``google.adk.models.lite_llm.LiteLlm``), so the rest of this module
   (tool wiring, image handling, instruction prompt) is unchanged either
-  way -- only the model differs.
+  way: only the model differs.
 
 ``ask()`` auto-detects which key you have set (Gemini wins if both are
 present); pass ``provider="claude"`` explicitly to force one. Each

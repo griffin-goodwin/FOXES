@@ -185,3 +185,5 @@ forecasting/foxes_data/
 analysis/
 training/configs
 forecasting/foxes_outputs
+# The workshop tutorials ship Aatiya's per-HARP flare catalog (notebook 3, Part C).
+!tutorials/Utilities/flare_catalog_abcmx_full.csv
