@@ -14,9 +14,12 @@ and, for any tool that returns an image link, the Reflex dashboard too
 """
 
 import asyncio
+import logging
 import os
 import urllib.error
 import urllib.request
+from datetime import datetime
+from pathlib import Path
 from typing import Any
 
 import pandas as pd
@@ -756,3 +759,124 @@ def class_letter(goes_class: str | None) -> str | None:
     if not goes_class or goes_class[0] not in GOES_CLASS_ORDER:
         return None
     return goes_class[0]
+
+
+# Lower edge of each GOES class, in W/m², largest first.
+_GOES_CLASS_BASES = (
+    ("X", 1e-4),
+    ("M", 1e-5),
+    ("C", 1e-6),
+    ("B", 1e-7),
+    ("A", 1e-8),
+)
+
+
+def flux_class(flux: float | None) -> str | None:
+    """``1.7e-4`` -> ``"X1.7"``: a flux in W/m² as a GOES class, for
+    reading uncertainty intervals at a glance. ``None`` passes through."""
+    if flux is None:
+        return None
+    # Round first, so e.g. 9.99e-6 reads M1.0 rather than C10.0.
+    flux = float(f"{flux:.1e}")
+    for letter, base in _GOES_CLASS_BASES:
+        if flux >= base:
+            return f"{letter}{flux / base:.1f}"
+    return f"A{flux / 1e-8:.1f}"
+
+
+# ---------------------------------------------------------------------------
+# helio_foxes: the FOXES package, the same code the MCP server runs.
+# The optional "with helio_foxes" sections use the checkpoints and saved
+# observations from a 2026-HL-FOXES-CORE checkout (after `git lfs pull`):
+# the CORE repository these notebooks sit in, or one cloned next to the
+# UI repository. Set FOXES_CORE_DIR to use another checkout.
+# ---------------------------------------------------------------------------
+
+
+def _default_core_dir() -> Path:
+    here = Path(__file__).resolve()
+    # Inside CORE itself (tutorials/extras/foxes_tutorial.py).
+    for parent in here.parents:
+        if (parent / "forecasting").is_dir() and (
+            parent / "helio_foxes"
+        ).is_dir():
+            return parent
+    # The UI repository (foxes-reflex/tutorials/), with CORE next to it.
+    return here.parents[3] / "2026-HL-FOXES-CORE"
+
+
+CORE_DIR = Path(os.environ.get("FOXES_CORE_DIR") or _default_core_dir())
+_WEIGHTS_DIR = "forecasting/trained_weights_and_normalization"
+# Model name on the MCP server -> checkpoint in CORE. "foxes" is the file
+# the CORE demo notebook calls "Deterministic".
+HELIO_FOXES_CHECKPOINTS = {
+    "foxes": f"{_WEIGHTS_DIR}/inverted-attention-mask.ckpt",
+    "complex": f"{_WEIGHTS_DIR}/updated_architecture_checkpoints/ComplexModel.ckpt",
+    "lighter": f"{_WEIGHTS_DIR}/updated_architecture_checkpoints/SlightlyLighterModel.ckpt",
+}
+# The CORE repository's saved observations: 2024-03-23 00:45 to 02:45 UTC,
+# every minute, which covers the X1.1 flare peak at 01:33. Current CORE
+# keeps them under tutorials/extras/; older checkouts under tutorials/.
+SAVED_OBSERVATIONS_DIRS = (
+    "tutorials/extras/heliofoxes_demo/saved_observations",
+    "tutorials/heliofoxes_demo/saved_observations",
+)
+# A real checkpoint is hundreds of MB; a Git LFS pointer is ~130 bytes.
+_LFS_POINTER_MAX_BYTES = 1024
+
+
+def _core_file(*candidates: str) -> Path:
+    """The first of ``candidates`` (paths inside CORE) that exists."""
+    # Importing helio_foxes runs logging.basicConfig(level=INFO) (in its
+    # download_sxr dependency), which floods cell output with every HTTP
+    # request; put the default WARNING level back.
+    logging.getLogger().setLevel(logging.WARNING)
+    path = next(
+        (CORE_DIR / c for c in candidates if (CORE_DIR / c).is_file()),
+        CORE_DIR / candidates[0],
+    )
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found. Clone 2026-HL-FOXES-CORE next to this "
+            "repository (or set FOXES_CORE_DIR to where it is), then run "
+            "`git lfs pull` inside it."
+        )
+    if path.stat().st_size < _LFS_POINTER_MAX_BYTES:
+        raise FileNotFoundError(
+            f"{path} is a Git LFS pointer, not the real file. Run "
+            "`git lfs pull` inside 2026-HL-FOXES-CORE."
+        )
+    return path
+
+
+def heliofoxes_checkpoint(model: str) -> Path:
+    """The CORE checkpoint for an MCP model name (foxes, complex, lighter)."""
+    return _core_file(HELIO_FOXES_CHECKPOINTS[model])
+
+
+def saved_observation(timestamp: str) -> Path:
+    """The saved observation archive for ``timestamp`` (whole minutes)."""
+    stamp = datetime.fromisoformat(timestamp).strftime("%Y%m%dT%H%M%S")
+    name = f"observation_{stamp}.000000Z.npz"
+    return _core_file(*(f"{d}/{name}" for d in SAVED_OBSERVATIONS_DIRS))
+
+
+def heliofoxes_status():
+    """A table of the CORE files the helio_foxes sections need, and
+    whether each one is ready."""
+    checks = {
+        f"checkpoint: {name}": lambda name=name: heliofoxes_checkpoint(name)
+        for name in HELIO_FOXES_CHECKPOINTS
+    }
+    checks["saved observation: 2024-03-23T01:33"] = lambda: saved_observation(
+        "2024-03-23T01:33:00"
+    )
+    rows = []
+    for label, find in checks.items():
+        try:
+            find()
+            status = "ready"
+        except FileNotFoundError as exc:
+            status = str(exc)
+        rows.append({"file": label, "status": status})
+    return table(rows)

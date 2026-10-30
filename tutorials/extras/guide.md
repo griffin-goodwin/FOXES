@@ -13,7 +13,12 @@ and suggested prompts participants can bring to their own AI assistant.
   package and repository. What are the data products that FOXES
   provides, and how can they be used in your work? Discuss the
   structure of the FOXES repo and what each Python file does and how
-  they can be run.
+  they can be run. Each of notebooks 0 to 4 ends with an optional
+  section that calls `helio_foxes` directly (`load_model`, `predict`,
+  `plot_flux_map`, `plot_uncertainty_map`) on the saved observation
+  of the 2024-03-23 X1.1 flare, and checks that it gives the MCP
+  server's answer; [`heliofoxes_demo`](heliofoxes_demo/heliofoxes.ipynb)
+  is the full package tour.
 - Drive FOXES through its MCP tools from an LLM agent client. This
   covers:
   - Find events with `find_flare_events`.
@@ -84,8 +89,8 @@ computed answer below, pulled straight from its saved cell output:
    flare, like Step 4 asks."*
 
    Answer: the real ratios (FOXES predicted flux / GOES actual flux)
-   are X3.9 = 0.49, X8.8 = 1.00, M1.8 = 0.96, C8.1 = 1.13 (FOXES
-   predicted C9.2 for that one).
+   are X3.9 = 0.57, X8.8 = 1.01, M1.8 = 0.85, C8.1 = 1.05 (FOXES
+   predicted C8.5 for that one).
 
 3. *"In one sentence: what goes into FOXES, and what comes out?"*
 
@@ -93,8 +98,8 @@ computed answer below, pulled straight from its saved cell output:
 
 4. *"Which workshop flare was predicted best, and which worst?"*
 
-   Answer: using the ratios above, **best is X8.8** (ratio 1.00, an
-   almost exact match), **worst is X3.9** (ratio 0.49, the most
+   Answer: using the ratios above, **best is X8.8** (ratio 1.01, an
+   almost exact match), **worst is X3.9** (ratio 0.57, the most
    underpredicted of the four).
 
 5. *"A ratio of 0.5 and a ratio of 2.0 are equally far off, in opposite
@@ -130,18 +135,18 @@ about):
 3. *"Which region produced the X3.9 flare at 06:54 on 2024-05-10? How
    sure does the model seem, based on its share of the total?"*
 
-   Answer: **HARP 11149 (AR13664/AR13668), at 96.1% of the total
-   predicted flux** (goes_class X1.8 for that region alone). Note the
+   Answer: **HARP 11149 (AR13664/AR13668), at 97.5% of the total
+   predicted flux** (goes_class X2.2 for that region alone). Note the
    notebook's own worked `FLARE` example earlier in this notebook
    actually uses `2024-05-10T08:54:00`, not `06:54:00` (where the same
-   region is 78.44%), so this Check-yourself question genuinely needs
+   region is 81.43%), so this Check-yourself question genuinely needs
    a fresh call, not just reading back Step 1's output.
 
 4. *"At 12:00 on 2026-02-01, which region dominates? Is it a clear
    winner, or is the flux spread across several regions?"*
 
-   Answer: **AR14366, at 91.93%** of total flux, a clear winner; the
-   next-largest contributor is only 1.05%.
+   Answer: **AR14366, at 93.46%** of total flux, a clear winner; the
+   next-largest contributor is only 1.33%.
 
 5. *"Does the leading region stay the same all day, in Step 6's flux
    curve?"*
@@ -160,16 +165,15 @@ the notebook's real 32,163-row accuracy table:
    notebook's accuracy table?"*
 
    Answer: close, but not uniform. Real medians: **B = 1.00, C = 0.98,
-   M = 1.10, X = 0.91** (sample sizes 9,738 / 21,963 / 406 / 24
+   M = 1.10, X = 0.99** (sample sizes 9,614 / 21,613 / 357 / 19
    respectively).
 
-2. *"The X3.9 flare in notebook 1 had a ratio of 0.49. Is that typical
+2. *"The X3.9 flare in notebook 1 had a ratio of 0.57. Is that typical
    for X flares here, or an outlier?"*
 
-   Answer: the X-class median here is 0.91 (n=24), so 0.49 sits well
-   below even that already-underpredicting class median; it's an
-   outlier within an already-biased class, not just typical X-class
-   noise.
+   Answer: the X-class median here is 0.99 (n=19), so 0.57 sits well
+   below it: an outlier, not typical X-class scatter. With only 19 X
+   flares, though, the median itself is uncertain.
 
 3. *"Two HARP boxes can overlap. What happens to the flux in the
    overlap?"*
@@ -181,9 +185,9 @@ the notebook's real 32,163-row accuracy table:
 4. *"On the C8.1 day, most flux is outside every region box. What could
    that flux be?"*
 
-   Answer: the real number is **18.3%** of total flux falls inside any
-   tracked region box on that C8.1 day (vs. 96.9% for X3.9, 82.3% for
-   X8.8, 94.0% for M1.8); what the remaining ~82% represents is the
+   Answer: the real number is **21.9%** of total flux falls inside any
+   tracked region box on that C8.1 day (vs. 99.5% for X3.9, 91.7% for
+   X8.8, 96.1% for M1.8); what the remaining ~78% represents is the
    open discussion question, not something the notebook answers
    directly.
 
@@ -201,26 +205,23 @@ into `ask()`, not asked of a separate assistant:
 1. *"Compare the FOXES prediction with GOES for every workshop flare."*
 
    Answer: Called `predict_with_envelope` on all four workshop flares
-   (20 s, about 27,000 tokens). Returned a table matching FOXES against
-   GOES for each: X1.9/X3.9, X8.8/X8.8, M1.8/M1.8, C9.2/C8.1, and
-   correctly noted no warnings were reported.
+   (8 s, about 29,000 tokens). Returned a table matching FOXES against
+   GOES for each: X2.2/X3.9, X8.9/X8.8, M1.6/M1.8, C8.5/C8.1.
 
 2. *"Which region produced the flux at 2024-05-11T06:54:00?"* (typed
    with a typo in the notebook as `2024-05T11T06:54:00`)
 
-   Answer: The agent parsed the malformed timestamp correctly anyway.
-   It found no tracked HARP regions at that exact time, suggested
-   `check_harp_availability`, then on its own initiative also answered
-   for the nearby cached flare (`2024-05-10T06:54:00`): HARP 11149
-   (AR13664/AR13668) at 96.1% of total flux (32 s, about 41,000
-   tokens).
+   Answer: The agent read the malformed timestamp as
+   `2024-05-10T06:54:00` (the cached X3.9 flare) and called
+   `get_active_region_flux`: HARP 11149 (AR13664/AR13668) at 97.47% of
+   total flux (8 s, about 15,000 tokens).
 
 3. *"Plot the per-region flux curve for 2026-02-02 from 00:00 to 21:00
    UTC."* (run with ", in 2 hour cadence" appended and
    `image_width=1000`)
 
-   Answer: Plotted 11 points across 17 tracked regions (21 s, about
-   10,000 tokens).
+   Answer: Plotted 11 points across 17 tracked regions (15 s, about
+   11,000 tokens).
 
 The notebook's own "Example Prompts to try with the Agent" list, one
 per MCP tool plus two harder multi-step ones, also meant for `ask()`.
@@ -229,20 +230,23 @@ Some of the ten have been run so far:
 1. *"What was the largest flare on 2024-10-03, and which NOAA active
    region produced it?"*
 
-   Answer: Called `find_flare_events`, then `predict_with_envelope`,
-   then `get_active_region_flux` (23 s, about 176,000 tokens). Reported
-   NOAA AR 13842, X8.8 predicted vs. X8.8 actual, HARP 11930 at 82.17%
-   of flux. One inconsistency worth flagging: its own opening sentence
-   called this an "X9.0" flare, which doesn't match the X8.8/X8.8 table
-   two lines below in the same answer.
+   Answer: Called `find_flare_events`, then `predict_with_envelope`
+   and `get_active_region_flux` (17 s, about 29,000 tokens). Reported
+   NOAA AR 13842, X8.9 predicted vs. X8.8 actual, HARP 11930 at 90.31%
+   of flux. It called the flare "X9.0" (NOAA's listed class) and
+   explained that GOES-18 measured X8.8, so the two numbers no longer
+   look contradictory.
 
 2. *"Predict the soft X-ray flux at 2024-05-10T06:54:00 and tell me how
    confident FOXES is in that prediction."*
 
-   Answer: One `predict_with_envelope` call (8 s, about 104,000
-   tokens). Correctly reported X1.9 predicted vs. X3.9 actual, and that
-   FOXES has no confidence-interval field to report
-   (`uncertainty_metadata.status: unavailable`).
+   Answer: Called `list_models`, then `predict_with_envelope` with the
+   default model and with `complex` (43 s, about 212,000 tokens).
+   Reported X2.2 (default, no interval) and X2.4 (`complex`) vs. X3.9
+   actual, with `complex`'s 68% interval 1.89e-4 to 3.12e-4 W/m² and
+   95% interval 1.48e-4 to 3.97e-4 W/m², noted GOES falls inside the
+   95% interval, and passed on the warning that the uncertainty is not
+   yet calibrated.
 
 3. *"Show me the predicted flux heatmap for that same timestamp."*
 
@@ -254,31 +258,28 @@ Some of the ten have been run so far:
 
 5. *"Is HARP region data available for 2026-02-01T12:00:00?"*
 
-   Answer: Yes, HARP region data is fully available for 2026-02-01T12:00:00 (JSOC's published sweep extends through 2026-09-23T00:00:00). At this timestamp, 18 HARP active regions were tracked on the solar disk.
+   Answer: Yes, HARP region data is fully available for 2026-02-01T12:00:00 (JSOC's published sweep extends through 2026-09-25T00:00:00). At this timestamp, 18 HARP active regions were tracked on the solar disk.
 
 6. *"Which active region produced most of the flux during the M1.8
    event on 2026-02-01 at noon, and what share of the total did it
    account for?"*
 
-   Answer: Active region NOAA AR 14366 (HARP 14355) produced almost all of the SXR flux during the flare event on 2026-02-01 at noon, accounting for 94.56% of the total predicted full-disk SXR flux (with an attributed regional flux of 3.53e-5 W/m^2, M3.5 equivalent).
+   Answer: Active region NOAA AR 14366 (HARP 14355) produced almost all of the SXR flux during the flare event on 2026-02-01 at noon, accounting for 93.46% of the total predicted full-disk SXR flux (direct `get_active_region_flux` result, as in notebook 2, Step 5).
 
 7. *"Plot the per-region flux curve for every tracked region between
    2023-08-05 and 2023-08-06, using a 3-hour cadence.".*
 
-   Answer: The agent ignored the literal cadence either way and chose
-   21,600 s (6 hours) on its own, following its own instruction to aim
-   for about 8 sample points over the range rather than the number in
-   the question (37 s, about 183,000 tokens). Worth trying again with
-   the 3-hour cadence actually in the prompt, to see if that changes
-   anything.
+   Answer: The agent used the requested 3-hour cadence (10,800 s):
+   9 sample points across 16 tracked regions (113 s, about 12,000
+   tokens).
 
 8. *"How many predictions are cached for August 5th, 2023, and what's
    the median ratio of predicted to actual flux for C-class flares?"*
 
    Answer: **This one is the important result to know about.** It took
    three `query_predictions` calls (500 + 500 + 175 rows) to page
-   through the day, and cost **about 727,000 tokens and 48 seconds**
-   (714 cached predictions, 638 of them C-class, median ratio 0.97).
+   through the day, and cost **about 736,000 tokens and 69 seconds**
+   (547 cached predictions, 474 of them C-class, median ratio 0.98).
    That's roughly 25 to 70 times the "roughly 10,000 to 30,000 tokens"
    the README and this notebook's own intro quote for a typical
    question. Querying a dense day's worth of raw rows and asking the
@@ -289,13 +290,14 @@ Some of the ten have been run so far:
 9. *"What's the biggest X-class flare you have on record, and how far
    off was the prediction at its peak?"*
 
-   Answer: One `predict_with_envelope` call (8 s, about 114,000
-   tokens). Answered X8.8 on 2024-10-03, off by only 0.11%.
+   Answer: One `predict_with_envelope` call (6 s, about 15,000
+   tokens). Answered X8.8 on 2024-10-03 (predicted X8.9), over by only
+   1.4%.
 
 10. *"Find a 5-day window with continuous prediction coverage that
     includes at least one X-class flare, and tell me the date range."*
 
-    Answer: example given by the agent. A 5-day window containing continuous flare coverage and multiple X-class solar flares is May 8, 2024 – May 12, 2024.
+    Answer: the agent proposed May 8 to 13, 2024, which contains many X-class flares. **Check its claim, though:** it said the window has "continuous prediction coverage", but its own `query_predictions` call found only 4 cached predictions in May 2024. A good example of an agent answer to verify with a direct call.
 
     | Date & Peak Time (UTC) | GOES Class | Active Region |
     |---|---|---|
@@ -331,10 +333,9 @@ agent did:
 
    Answer: For example 9, run
    `data(await call("predict_with_envelope", timestamp="2024-10-03T12:18:00"))`.
-   It matches: FOXES 8.8157e-4 W/m^2 against GOES 8.8060e-4 W/m^2,
-   both X8.8, so the prediction is 0.11% above GOES. The agent's "off by
-   only 0.11%" is right; the direct call adds that it was slightly over,
-   not under.
+   It matches: FOXES 8.9327e-4 W/m^2 (X8.9) against GOES 8.8060e-4 W/m^2
+   (X8.8), so the prediction is 1.4% above GOES. The agent's "over by
+   only 1.4%" is right.
 
 ### Module 5 (optional): explore the FOXES website
 

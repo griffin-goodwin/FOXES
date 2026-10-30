@@ -57,7 +57,6 @@ logging.getLogger("google_adk").setLevel(logging.ERROR)
 
 # pylint: disable=wrong-import-position
 from google.adk.agents import Agent  # noqa: E402
-from google.adk.models.lite_llm import LiteLlm  # noqa: E402
 from google.adk.runners import InMemoryRunner  # noqa: E402
 from google.adk.tools.mcp_tool.mcp_session_manager import (  # noqa: E402
     StreamableHTTPConnectionParams,
@@ -256,7 +255,7 @@ class FoxesAgent:  # pylint: disable=too-few-public-methods
                     'key? Pass provider="claude" instead (needs '
                     "ANTHROPIC_API_KEY)."
                 )
-            agent_model: str | LiteLlm = model or GEMINI_MODEL
+            agent_model: Any = model or GEMINI_MODEL
         elif provider == "claude":
             if not os.environ.get("ANTHROPIC_API_KEY"):
                 raise RuntimeError(
@@ -266,6 +265,12 @@ class FoxesAgent:  # pylint: disable=too-few-public-methods
                     'key? Pass provider="gemini" instead (needs '
                     "GEMINI_API_KEY)."
                 )
+            # Imported only here: LiteLLM (pyproject's litellm) is needed
+            # for Claude alone, so Gemini works without it.
+            from google.adk.models.lite_llm import (  # pylint: disable=import-outside-toplevel
+                LiteLlm,
+            )
+
             agent_model = LiteLlm(model=model or CLAUDE_MODEL)
         else:
             raise ValueError(
