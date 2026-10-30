@@ -62,7 +62,7 @@ works; `foxes_agent.ask()` auto-detects which you set (Gemini wins if
 you set both; pass `provider="claude"` to `ask()` to force Claude
 instead). Questions are billed by
 whichever provider you use. Without either key, Parts 0 to 3 and
-Part 5 still works.
+Part 5 still work.
 
 ### 3. Start the two servers
 
@@ -127,12 +127,11 @@ notebook.
   up; just confirm the dashboard (Terminal 2) is reachable.
 - If you change `WORKSHOP_FLARES`, the new timestamps must be cached
   before the session. Running the notebooks once does that.
-- Notebook 3, Part C uses Aatiya's per-region flare catalog CSV
-  (`flare_catalog_abcmx_long.csv`). The scripts that build it are on
-  the `aatiya` branch of the CORE repo, but the CSV itself is not in
-  git: it was produced on the DGX. To use it, share the file and have
-  participants set `CATALOG_CSV` in that notebook. Without it, Part C
-  is skipped and everything else still runs.
+- Notebook 3, Part C uses Aatiya's per-region flare catalog, included as
+  `tutorials/Utilities/flare_catalog_abcmx_full.csv` (about 32 MB), and
+  reads it automatically. The scripts that built it (on the DGX) are on
+  the `aatiya` branch of the CORE repo. If the file is missing, Part C is
+  skipped and everything else still runs.
 
 **One server for the whole room:** participants can point their
 notebooks at a shared server instead of running their own:
