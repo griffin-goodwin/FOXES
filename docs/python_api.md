@@ -40,7 +40,7 @@ ax = helio_foxes.plot_flux_map(result)  # optional: vmin=1e-10, vmax=1e-6
 ax.figure.savefig("flux_map.png")
 ```
 
-For a notebook walkthrough, see [heliofoxes.ipynb](../tutorials/heliofoxes_demo/heliofoxes.ipynb).
+For a notebook walkthrough, see [FOXES_Workshop.ipynb](../tutorials/FOXES_Workshop.ipynb).
 The package name for installation is `helio-foxes`; the Python import is `helio_foxes`.
 
 When plotting a prediction, the title automatically shows the predicted FOXES

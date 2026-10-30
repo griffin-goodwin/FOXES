@@ -36,7 +36,7 @@ through Frontier Development Lab's Heliolab 2025.
 
 [Model demo](https://huggingface.co/spaces/griffingoodwin04/FOXES-model) ·
 [Dataset](https://huggingface.co/datasets/griffingoodwin04/FOXES-Data) ·
-[Notebook walkthrough](tutorials/heliofoxes_demo/heliofoxes.ipynb)
+[FOXES workshop notebook](tutorials/FOXES_Workshop.ipynb)
 
 ## Install
 

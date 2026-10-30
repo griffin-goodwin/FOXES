@@ -1,10 +1,10 @@
 # helio_foxes notebook demo
 
 Open [heliofoxes.ipynb](heliofoxes.ipynb) using an editable installation of this
-checkout. See the [development setup](../../docs/workflows.md#2-create-an-environment).
+checkout. See the [development setup](../../../docs/workflows.md#2-create-an-environment).
 
 Run the notebook from this folder. The setup cell reads checkpoints directly from
-[forecasting/trained_weights_and_normalization](../../forecasting/trained_weights_and_normalization/):
+[forecasting/trained_weights_and_normalization](../../../forecasting/trained_weights_and_normalization/):
 
 - `updated_architecture_checkpoints/ComplexModel.ckpt`
 - `updated_architecture_checkpoints/SlightlyLighterModel.ckpt`

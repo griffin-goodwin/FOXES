@@ -5,7 +5,7 @@ the loop): it calls a tool by name, reads the structured result, and
 displays it as a table or an image. These helpers keep that to one line
 per call, so the notebooks can focus on the science.
 
-The server must already be running (see tutorials/README.md):
+The server must already be running (see tutorials/extras/README.md):
 
     foxes mcp --transport http --port 8123
 
@@ -132,7 +132,7 @@ class StatusBar:
 def _not_running() -> ConnectionError:
     return ConnectionError(
         f"Could not reach the FOXES MCP server at {MCP_URL}. Is it "
-        "running? See tutorials/README.md, step 3."
+        "running? See tutorials/extras/README.md, step 3."
     )
 
 
@@ -275,7 +275,7 @@ def fetch_image_url(url: str) -> bytes:
         raise ConnectionError(
             f"Could not load {url}. Image links are served by the Reflex "
             "dashboard: is `uv run reflex run` running? See "
-            "tutorials/README.md, step 3."
+            "tutorials/extras/README.md, step 3."
         ) from exc
 
 
@@ -575,12 +575,12 @@ def _fetch_hmi_magnetogram(timestamp: str):
     from sunpy.io._fits import header_to_fits
     from sunpy.util import MetaDict
 
-    load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+    load_dotenv(Path(__file__).resolve().parents[2] / ".env")
     email = os.environ.get("FOXES_JSOC_EMAIL", "").strip()
     if not email:
         raise RuntimeError(
             "HMI data comes straight from JSOC and needs FOXES_JSOC_EMAIL "
-            "in foxes-reflex/.env (see tutorials/README.md, step 2)."
+            "in foxes-reflex/.env (see tutorials/extras/README.md, step 2)."
         )
     client = drms.Client(email=email)
     center = datetime.fromisoformat(timestamp)

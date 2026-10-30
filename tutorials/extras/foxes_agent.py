@@ -67,7 +67,7 @@ from google.genai import types  # noqa: E402
 
 # A key in foxes-reflex/.env works too; a key already in the environment
 # wins.
-load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
 # A LiteLLM model string (see https://docs.litellm.ai/docs/providers/anthropic),

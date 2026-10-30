@@ -316,7 +316,9 @@ FOXES
 │   ├── train_coupled_gaussian.yaml
 │   ├── train_deterministic.yaml
 │   └── callbacks.py            # W&B prediction, attention, and spatial-map callbacks
-├── tutorials/heliofoxes_demo/   # Notebook walkthrough and local demo checkpoints
+├── tutorials/
+│   ├── FOXES_Workshop.ipynb    # Main workshop: package, MCP, agents, and UI
+│   └── extras/               # Original tutorials, helpers, and saved observations
 ├── pyproject.toml              # Package dependencies and optional development extras
 └── requirements.txt            # Additional dependencies for repository workflows
 ```

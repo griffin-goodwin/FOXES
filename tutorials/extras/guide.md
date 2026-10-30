@@ -1,11 +1,9 @@
 # FOXES workshop guide
 
-This guide supplements the tutorial notebooks (`00_setup_and_connect.ipynb`
-through `05_explore_the_website.ipynb`, or the combined
-`FOXES_Agent_and_MCP_Usage_Tutorials.ipynb`). It covers the science goals
-behind the workshop and, for each module, a set of suggested prompts
-participants can bring to their own AI assistant (Claude Code, Claude
-Desktop, Google Gemini or similar) while working through that notebook.
+This guide accompanies the combined [FOXES workshop](../FOXES_Workshop.ipynb)
+and the numbered MCP tutorials (`00_setup_and_connect.ipynb` through
+`05_explore_the_website.ipynb`). It includes science questions for discussion
+and suggested prompts participants can bring to their own AI assistant.
 
 ## Science goals
 
@@ -30,18 +28,24 @@ Desktop, Google Gemini or similar) while working through that notebook.
 - Find and record points of failure in the FOXES outputs, method
   calls, etc.
 
-### Scientific learning goals
+### Science questions
 
-- Explain what FOXES predicts and why EUV images can stand in for
-  X-rays.
-- Why does using regional boundaries help forecast systems?
-- Why does the Sun's rotation and changing activity make forecasting
-  difficult?
-- How is a forecast that says "this region is likely to flare" more
-  useful than one that says "the Sun is likely to flare"?
-- How can we verify the spatial predictions provided by FOXES? What do
-  you need (as a community) to trust its data products? What other
-  data products would you like FOXES to provide?
+Start with the first three; use the others if time allows.
+
+1. **Workflow:** How would FOXES fit into your current workflow, and which
+   outputs or methods would you use?
+2. **What is missing?** What would you like added: data products, analysis
+   methods, integrations, or interface features?
+3. **Validation:** How should we validate the full-disk flux and regional maps?
+   Could differential emission measure (DEM) reconstructions help?
+4. **Independent checks:** If DEMs use the same AIA inputs, what independent
+   observations could strengthen that validation?
+5. **Challenging cases:** Which situations should we test most carefully:
+   limb events, overlapping regions, weak emission, or strong flares?
+6. **Trust:** What accuracy, uncertainty, and failure information would you
+   need before using FOXES in your research?
+7. **First application:** What science case would you try first, and what
+   would a useful result look like?
 
 ## Suggested prompts, by module
 
