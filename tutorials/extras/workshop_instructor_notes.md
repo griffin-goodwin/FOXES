@@ -36,10 +36,10 @@ fluxes, one-minute curves, exported files, and a concrete science question.
   curve; a single event is not a model-quality ranking.
 - Open with the short, cited paper background and distinguish the paper's
   deterministic model from the newer package examples. The main demonstration
-  uses `MODEL_NAME = "Uncertainty model (v2)"` for maps, uncertainty,
+  uses `MODEL_NAME = "Uncertainty"` for maps, uncertainty,
   and the full one-minute series. Refer to its separate evaluation results; regional maps and local variance attribution still need independent validation.
 - For deterministic output, change the single setting to
-  `MODEL_NAME = "FOXES (paper)"` and rerun the model/analysis cells. The uncertainty
+  `MODEL_NAME = "Original Paper"` and rerun the model/analysis cells. The uncertainty
   example then skips cleanly, and the series has no Gaussian bands.
 - Use the scalar comparison to explain model selection and uncertainty fields.
   The local/global attention ablation checkpoints and five-way map grid were
@@ -78,8 +78,9 @@ in Jupyter; keep an unexecuted copy if relying on the recorded responses.
 
 ## Package setup
 
-Installation, asset downloads, server startup, and API-key configuration happen
-before the 90 minutes. The notebook now starts with the Conda environment,
+Prepare the environment and Git LFS assets before the 90 minutes. Server startup
+and provider API keys are needed only for the interface chapters. A registered
+JSOC email is needed only for the optional downloads in section 5. The notebook now starts with the Conda environment,
 editable install, Git LFS download, kernel registration, and Jupyter launch
 commands, followed by optional MCP/agent dependencies. Follow the CORE checkout's
 installation cell in [the workshop](../FOXES_Workshop.ipynb), then restart
@@ -89,8 +90,8 @@ Fetch these two checkpoint files with Git LFS:
 
 | Notebook name | Path under `model_assets/` |
 |---|---|
-| Uncertainty model (v2) — default | `UncertaintyModel.ckpt` |
-| FOXES (paper) — deterministic alternative | `LegacyModels/inverted-attention-mask.ckpt` |
+| Uncertainty — default | `UncertaintyModel.ckpt` |
+| Original Paper — deterministic alternative | `LegacyModels/inverted-attention-mask.ckpt` |
 
 Reuse these files; no copies are needed in the demo directory. The notebook
 keeps only the selected predictor plus one comparison model loaded at a time.
@@ -101,8 +102,15 @@ cover March 23, 2024, 00:45–02:45 UTC at one-minute cadence. All are used, wit
 subsampling. Rehearse the full selected-model series on a representative laptop.
 `DEVICE` can select `auto`, `cpu`, `cuda`, or `mps`.
 
+Set only `TIMESTAMP`; the prepared archive filename is derived automatically from
+its UTC value. A timestamp outside the supplied whole-minute range directs the
+participant to the optional download section. AIA panels and series snapshots use
+SunPy's wavelength-specific AIA color maps, with display-only percentile stretching.
+
 The main saved observation and retained snapshot are **March 23, 2024,
-01:15:00 UTC**. The optional live range is 01:14–01:16 UTC around that same time.
+02:39:00 UTC**. The separate download configuration uses `MY_TIMESTAMP`,
+`MY_START`, `MY_END`, and `MY_CADENCE`; its default three-minute example is
+May 11, 2024, 01:22–01:24 UTC.
 
 The uncertainty model has separate [evaluation results](../../docs/results.md);
 these do not establish regional-map accuracy or calibrated local error bars. Model intervals and patch/regional
@@ -110,30 +118,36 @@ variance attribution are demonstrations of available outputs, not established
 calibrated local error bars. Do not treat differences between the example
 predictions as evidence that one model is generally superior.
 
-### Data and live modes
+### Prepared data and optional own-data routes
 
-- `Observation.load` / `load_observations` use prepared data without network access.
-- `RUN_LIVE_SINGLE` calls `fetch` for one timestamp.
-- `RUN_LIVE_DEMO` streams three one-minute observations directly into prediction.
-  `save_dir=None` ensures a fresh download. AIA uses a bulk range query; HARP
-  and GOES enrichment are per timestamp. This is live processing of published
-  data, without a promise of zero publication lag or a fixed processing latency.
-- The save/resume example uses `save_dir=SAVED_DIR`, `overwrite=False`. The full
-  supplied range must be present: it reads the first cached observation without
-  a data query. Missing times in a partially saved range would be downloaded.
-  To demonstrate saving new downloads, use a separate output directory; never
-  overwrite the supplied observation assets during class.
-- `RUN_FITS_DEMO` requires seven participant-supplied FITS files and matching
-  observation time. Use the preprocessing expected by the selected checkpoint before wrapping the stack as an observation.
-- `RUN_COMPONENT_DEMO` demonstrates independent AIA/HARP/GOES fetching and a
-  supplementary-only observation. It requires live access and a JSOC email.
+- **Sections 1–4** read `SAVED_DIR` with `Observation.load` / `load_observations`.
+  All 121 processed workshop observations are local. No JSOC registration or
+  data-service queries are needed after the assets have been fetched.
+- **Section 5 is optional.** Configure `JSOC_EMAIL`, your dates, `MY_CADENCE`,
+  and `MY_DATA_DIR`, then enable the desired switch and rerun the configuration
+  cell before that example. All switches default to false; the fetcher is only
+  constructed when a download example is enabled.
+- `RUN_LIVE_SINGLE` fetches `MY_TIMESTAMP`, saves the processed observation,
+  and predicts with the selected model. Rerunning refreshes that generated archive.
+- `RUN_LIVE_DEMO` streams the selected range into prediction and saves each
+  processed observation first. It uses `save_dir=MY_DATA_DIR`, `overwrite=False`:
+  complete archives are reused and missing times are downloaded, so interrupted
+  downloads can resume. AIA uses a bulk query; HARP and GOES enrichment are per time.
+- `RUN_RELOAD_DOWNLOADED` runs inference on your processed archives with
+  `load_observations(MY_DATA_DIR)` and no JSOC queries or email requirement.
+- `RUN_FITS_DEMO` is in the optional own-data section. It preprocesses seven
+  participant-supplied FITS files at `MY_TIMESTAMP`, without downloading them.
+- `RUN_COMPONENT_DEMO` demonstrates independent AIA/HARP/GOES queries and a
+  supplementary-only observation for `MY_TIMESTAMP`. It needs a JSOC email.
 
-Set `JSOC_EMAIL` or the `FOXES_JSOC_EMAIL` environment variable for live JSOC work.
-Use a short prepared range before changing to a recent published time.
+Download controls are separate from `TIMESTAMP` and `SAVED_DIR`, which continue
+selecting the prepared walkthrough. The default own-data directory is
+`foxes_outputs/workshop/my_observations/`; the supplied archives are left in
+`tutorials/saved_observations/`.
 
-Exports go to the ignored `foxes_outputs/workshop/` directory: a complete
-observation NPZ, a processed NPY array, model/full-disk/HARP CSVs, and a PNG.
-Rerunning the export cells replaces these named demonstration outputs.
+Other exports go to `foxes_outputs/workshop/`: a complete observation NPZ, a
+processed NPY array, model/full-disk/HARP CSVs, and a PNG. Rerunning the export
+cells replaces those named demonstration outputs.
 
 ## MCP and dashboard setup
 
@@ -265,7 +279,7 @@ cover paths requiring user data or live sources.
 | `HARPProcessor` | Independent `fetch`, crop projection, and box expansion in the independent-source recipe |
 | `SXRProcessor` | Independent `fetch`, tolerance, and satellite selection in the independent-source recipe |
 | `FOXESModel` | Selected reusable predictor; `predict`, `predict_time_series`; direct constructor in the local-FITS recipe |
-| `Prediction` | Flux, map, intervals, patch/regional variance attribution, metadata, and GOES; new box sums from existing map in the prediction-reuse recipe |
+| `Prediction` | `total_flux`, `flux_map`, `prediction_intervals`, `flux_std_map`, `harp_contributions`, metadata, and `ground_truth`; new box sums from existing map in the prediction-reuse recipe |
 | `PredictionTimeSeries` | Full series, `full_disk_light_curve`, `harp_light_curves`, `plot_light_curves`, retained snapshot; construction from existing predictions in the prediction-reuse recipe |
 | `load_observations` | Full one-minute archive replay |
 | `parse_timestamp` | Practical string/NumPy formats, offsets, UTC interpretation, and a rejected ambiguous date |
@@ -278,6 +292,8 @@ of source toggles, timestamps, crop geometry, normalization, missing values,
 uncertainty, snapshots, custom axes, plot thresholds, and labels.
 
 ## Validation
+
+The 2.0.2 observation-field refactor passed 253 tests and eight subtests. All 22 current package code cells also ran successfully with the full 121-observation series, timestamp-derived archive selection, and notebook-only SunPy colors; the downloader was blocked during this check. Existing archives load directly into `aia_data` and `sxr_data` without conversion.
 
 On November 2, 2026, all 21 package code cells ran with `helio_foxes` 2.0.0 on CPU, including the full 121-observation series, archive round trips, and custom plot recipe. The five generated figures were checked, and the deterministic uncertainty branch skipped cleanly. The repository suite passed 252 tests and eight subtests. Restart the kernel
 and run from the setup cell after updating the editable installation. Old package

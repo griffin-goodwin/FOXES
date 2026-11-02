@@ -17,7 +17,7 @@ from forecasting.model import CoupledGaussianViTLocal, ViTLocal
 def _prediction(flux_map):
     """Wrap a bare flux map so it can be plotted."""
     flux_map = np.asarray(flux_map)
-    return helio_foxes.Prediction(flux=float(flux_map.sum()), flux_map=flux_map)
+    return helio_foxes.Prediction(total_flux=float(flux_map.sum()), flux_map=flux_map)
 
 
 def test_aia_processor_uses_temporary_files_and_returns_stack(monkeypatch):
@@ -56,10 +56,10 @@ def test_aia_processor_uses_temporary_files_and_returns_stack(monkeypatch):
         "2023-07-31T20:00:00-04:00"
     )
     assert isinstance(observation, helio_foxes.Observation)
-    assert observation.data.shape == (7, 2, 2)
+    assert observation.aia_data.shape == (7, 2, 2)
     assert observation.metadata.timestamp == datetime(2023, 8, 1, tzinfo=timezone.utc)
     assert observation.metadata.wavelengths == helio_foxes.AIAProcessor.WAVELENGTHS
-    assert observation.metadata.image_shape == observation.data.shape
+    assert observation.metadata.image_shape == observation.aia_data.shape
     assert observation.metadata.padding_factor == 0.1
     assert observation.harp_regions is None
     assert not __import__("os").path.exists(staged[1])
@@ -110,28 +110,33 @@ def test_predict_matches_model_outputs(model_class, monkeypatch, tmp_path):
     metadata = helio_foxes.api.ObservationMetadata(
         timestamp="2023-08-01T00:00:00Z", image_shape=image.shape, padding_factor=0.2,
     )
-    observation = helio_foxes.Observation(data=image, metadata=metadata, harp_regions=regions, sxr=sxr)
+    observation = helio_foxes.Observation(aia_data=image, metadata=metadata, harp_regions=regions, sxr_data=sxr)
     result = predictor.predict(observation)
+    assert set(vars(result)) == {
+        "metadata", "total_flux", "flux_map", "prediction_intervals", "flux_std_map",
+        "harp_contributions", "ground_truth", "legacy_correction_enabled", "flux_scale_factor",
+    }
     assert result.metadata is metadata
-    assert result.sxr is sxr
-    assert result.observed_flux == 1e-6
-    assert result.harp_regions is not regions
-    assert result.harp_regions[0]["harpnum"] == 1234
-    assert result.harp_regions[0]["flux_sum"] == pytest.approx(float(max(result.flux_map[1, 0], 0)))
-    assert result.harp_regions[0]["top_pct"] == regions[0]["top_pct"]
-    assert "flux_sum" not in regions[0]
+    assert result.ground_truth == 1e-6
+    assert isinstance(result.ground_truth, float)
+    assert not hasattr(result, "observed_flux")
+    assert result.harp_contributions is not regions
+    assert result.harp_contributions[0]["harpnum"] == 1234
+    assert result.harp_contributions[0]["total_flux"] == pytest.approx(float(max(result.flux_map[1, 0], 0)))
+    assert result.harp_contributions[0]["top_pct"] == regions[0]["top_pct"]
+    assert "total_flux" not in regions[0]
     assert result.flux_map.shape == (2, 2)
-    assert np.isclose(result.flux_map.sum(), result.flux, rtol=1e-5)
+    assert np.isclose(result.flux_map.sum(), result.total_flux, rtol=1e-5)
     if model_class is CoupledGaussianViTLocal:
-        assert set(result.intervals) == {"68", "95"}
-        assert result.patch_uncertainty_map.shape == (2, 2)
-        assert result.harp_regions[0]["flux_sum_uncertainty"] == pytest.approx(
-            float(result.patch_uncertainty_map[1, 0]),
+        assert set(result.prediction_intervals) == {"68", "95"}
+        assert result.flux_std_map.shape == (2, 2)
+        assert result.harp_contributions[0]["flux_std"] == pytest.approx(
+            float(result.flux_std_map[1, 0]),
         )
     else:
-        assert result.intervals is None
-        assert result.patch_uncertainty_map is None
-        assert result.harp_regions[0]["flux_sum_uncertainty"] is None
+        assert result.prediction_intervals is None
+        assert result.flux_std_map is None
+        assert result.harp_contributions[0]["flux_std"] is None
 
     monkeypatch.setattr(
         helio_foxes.HARPProcessor, "fetch",
@@ -139,26 +144,26 @@ def test_predict_matches_model_outputs(model_class, monkeypatch, tmp_path):
     )
     ax = result.plot_flux_map(min_harp_flux=0)
     assert ax.images[0].origin == "lower"
-    predicted_title = f"Predicted FOXES: {result.flux:.2e}"
-    if result.patch_uncertainty_map is not None:
-        full_disk_uncertainty = np.sqrt(np.sum(np.square(result.patch_uncertainty_map)))
+    predicted_title = f"FOXES Prediction: {result.total_flux:.2e}"
+    if result.flux_std_map is not None:
+        full_disk_uncertainty = np.sqrt(np.sum(np.square(result.flux_std_map)))
         predicted_title += f" ± {full_disk_uncertainty:.2e}"
     assert f"{predicted_title} W/m²" in ax.get_title()
     assert "Observed SXR-B: 1.00e-06 W/m²" in ax.get_title()
     assert len(ax.patches) == 1
-    expected_label = f'#1234\n{result.harp_regions[0]["flux_sum"]:.2e}'
-    if result.patch_uncertainty_map is not None:
-        expected_label += f'\n± {result.harp_regions[0]["flux_sum_uncertainty"]:.2e}'
+    expected_label = f'#1234\n{result.harp_contributions[0]["total_flux"]:.2e}'
+    if result.flux_std_map is not None:
+        expected_label += f'\n± {result.harp_contributions[0]["flux_std"]:.2e}'
     assert ax.texts[0].get_text() == expected_label
     plt.close(ax.figure)
 
     wrapped = predictor.predict(helio_foxes.Observation.from_array(image, timestamp="2023-08-01"))
     assert wrapped.metadata.timestamp == datetime(2023, 8, 1, tzinfo=timezone.utc)
-    assert wrapped.harp_regions is None and wrapped.sxr is None and wrapped.observed_flux is None
+    assert wrapped.harp_contributions is None and wrapped.ground_truth is None
     with pytest.raises(TypeError, match="Observation.from_array"):
         predictor.predict(image)
     with pytest.raises(ValueError, match="Observation has no AIA data"):
-        predictor.predict(helio_foxes.Observation(data=None, metadata=metadata))
+        predictor.predict(helio_foxes.Observation(aia_data=None, metadata=metadata))
     with pytest.raises(ValueError, match="shape"):
         predictor.predict(helio_foxes.Observation.from_array(np.zeros((7, 4, 4)), timestamp="2023-08-01"))
 
@@ -166,7 +171,7 @@ def test_predict_matches_model_outputs(model_class, monkeypatch, tmp_path):
 @pytest.mark.parametrize("method", ["plot_flux_map", "plot_uncertainty_map"])
 def test_plot_map_color_limits(method):
     values = np.array([[1e-9, 1e-8], [0, 1e-7]])
-    result = helio_foxes.Prediction(flux=float(values.sum()), flux_map=values, patch_uncertainty_map=values)
+    result = helio_foxes.Prediction(total_flux=float(values.sum()), flux_map=values, flux_std_map=values)
     plotter = getattr(result, method)
     ax = plotter()
     assert ax.images[0].norm.vmin == 1e-9
@@ -211,7 +216,7 @@ def test_plot_flux_map_never_queries_jsoc(monkeypatch):
     monkeypatch.setattr(helio_foxes.HARPProcessor, "fetch", lambda *a, **kw: pytest.fail("Plot must not query"))
     metadata = helio_foxes.api.ObservationMetadata(timestamp="2023-08-01", image_shape=(7, 2, 2))
     result = helio_foxes.Prediction(
-        flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), metadata=metadata,
+        total_flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), metadata=metadata,
     )
     ax = result.plot_flux_map(show_harp_boxes=True)
     assert not ax.patches
@@ -221,7 +226,7 @@ def test_plot_flux_map_never_queries_jsoc(monkeypatch):
 def test_observation_rejects_metadata_with_wrong_image_shape():
     metadata = helio_foxes.api.ObservationMetadata(timestamp="2023-08-01", image_shape=(7, 2, 2))
     with pytest.raises(ValueError, match="shape does not match"):
-        helio_foxes.Observation(data=np.zeros((7, 4, 4)), metadata=metadata)
+        helio_foxes.Observation(aia_data=np.zeros((7, 4, 4)), metadata=metadata)
 
 
 @pytest.mark.parametrize("include_aia,include_harps", [
@@ -271,9 +276,9 @@ def test_observation_processor_source_toggles(monkeypatch, include_aia, include_
     if include_sxr:
         expected.append(("sxr", timestamp, 90, 16))
     assert calls == expected
-    assert observation.data is (stack if include_aia else None)
+    assert observation.aia_data is (stack if include_aia else None)
     assert observation.harp_regions is (regions if include_harps else None)
-    assert observation.sxr is (sxr if include_sxr else None)
+    assert observation.sxr_data is (sxr if include_sxr else None)
     assert observation.metadata.timestamp == timestamp
     assert observation.metadata.image_shape == (7, 2, 2)
     assert processor.include_aia == configured["include_aia"]
@@ -302,9 +307,9 @@ def test_observation_processor_defaults_to_all_and_keeps_aia_when_supplements_mi
     monkeypatch.setattr(helio_foxes.SXRProcessor, "fetch", fetch_sxr)
     observation = helio_foxes.ObservationFetcher(resolution=2).fetch("2023-08-01")
     assert calls == ["aia", "harp", "sxr"]
-    assert observation.data is stack
+    assert observation.aia_data is stack
     assert observation.harp_regions == []
-    assert observation.sxr is None
+    assert observation.sxr_data is None
 
 
 def test_observation_records_harp_expansion(monkeypatch):
@@ -322,7 +327,7 @@ def test_observation_records_harp_expansion(monkeypatch):
     observation = processor.fetch("2023-08-01", include_harps=False)
     assert calls == []
     assert observation.metadata.harp_bbox_expansion == 0.1
-    result = helio_foxes.Prediction(flux=4e-9, flux_map=np.full((2, 2), 1e-9), metadata=observation.metadata)
+    result = helio_foxes.Prediction(total_flux=4e-9, flux_map=np.full((2, 2), 1e-9), metadata=observation.metadata)
     ax = result.plot_flux_map()
     assert calls == []
     plt.close(ax.figure)
@@ -339,8 +344,8 @@ def test_plot_does_not_repeat_fetched_harp_queries(monkeypatch, regions):
         lambda *args, **kwargs: pytest.fail("Already-fetched HARPs must not be queried again"),
     )
     result = helio_foxes.Prediction(
-        flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]),
-        harp_regions=regions,
+        total_flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]),
+        harp_contributions=regions,
     )
     for _ in range(2):
         ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=0)
@@ -360,17 +365,17 @@ def test_prediction_reports_harp_ids_locations_and_flux_sums():
         {"HARPNUM": 3456, "top_pct": 0, "left_pct": 0, "width_pct": 10, "height_pct": 10},
     ]
     result = helio_foxes.Prediction(
-        flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), harp_regions=regions,
+        total_flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), harp_contributions=regions,
     )
-    assert [harp["harpnum"] for harp in result.harp_regions] == [1234, 5678, 9012, 3456]
-    assert [harp["flux_sum"] for harp in result.harp_regions] == pytest.approx([3e-9, 2e-9, 1e-8, 0])
-    assert result.harp_regions[0]["LON_MIN"] == -30.0
-    assert result.harp_regions[0]["LON_MAX"] == -10.0
-    assert result.harp_regions[0]["LAT_MIN"] == 10.0
-    assert result.harp_regions[0]["LAT_MAX"] == 30.0
-    assert result.harp_regions[0]["top_pct"] == 0
-    assert result.harp_regions[0]["width_pct"] == 50
-    assert all("flux_sum" not in region for region in regions)
+    assert [harp["harpnum"] for harp in result.harp_contributions] == [1234, 5678, 9012, 3456]
+    assert [harp["total_flux"] for harp in result.harp_contributions] == pytest.approx([3e-9, 2e-9, 1e-8, 0])
+    assert result.harp_contributions[0]["LON_MIN"] == -30.0
+    assert result.harp_contributions[0]["LON_MAX"] == -10.0
+    assert result.harp_contributions[0]["LAT_MIN"] == 10.0
+    assert result.harp_contributions[0]["LAT_MAX"] == 30.0
+    assert result.harp_contributions[0]["top_pct"] == 0
+    assert result.harp_contributions[0]["width_pct"] == 50
+    assert all("total_flux" not in region for region in regions)
 
 
 def test_harp_labels_include_sorted_fluxes_and_match_fixed_rank_colors():
@@ -471,12 +476,12 @@ def test_harp_flux_threshold_filters_only_plot(threshold, visible):
         {"HARPNUM": 3003, "top_pct": 0, "left_pct": 0, "width_pct": 50, "height_pct": 50},
     ]
     result = helio_foxes.Prediction(
-        flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), harp_regions=regions,
+        total_flux=1e-8, flux_map=np.array([[1e-9, 2e-9], [3e-9, 4e-9]]), harp_contributions=regions,
     )
     ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=threshold)
     assert len(ax.patches) == visible
     assert len(ax.texts) == visible
-    assert len(result.harp_regions) == 3
+    assert len(result.harp_contributions) == 3
     assert not any(panel.tables for panel in ax.figure.axes)
     plt.close(ax.figure)
 

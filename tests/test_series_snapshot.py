@@ -16,9 +16,10 @@ class SnapshotModel:
     def predict(self, observation):
         # Reverse ID/flux rank order to ensure colors are keyed by identity.
         return foxes.Prediction(
-            metadata=observation.metadata, flux=10e-6,
+            metadata=observation.metadata, total_flux=10e-6,
             flux_map=np.array([[1, 4], [2, 3]]) * 1e-6,
-            harp_regions=observation.harp_regions,
+            harp_contributions=observation.harp_regions,
+            ground_truth=observation.sxr_data.get("xrsb_flux") if observation.sxr_data else None,
         )
 
 
@@ -26,8 +27,9 @@ class UncertainSnapshotModel(SnapshotModel):
     def predict(self, observation):
         result = super().predict(observation)
         return foxes.Prediction(
-            metadata=result.metadata, flux=result.flux, flux_map=result.flux_map,
-            harp_regions=result.harp_regions, patch_uncertainty_map=np.full((2, 2), 0.2e-6),
+            metadata=result.metadata, total_flux=result.total_flux, flux_map=result.flux_map,
+            harp_contributions=result.harp_contributions, flux_std_map=np.full((2, 2), 0.2e-6),
+            ground_truth=result.ground_truth,
         )
 
 
@@ -55,8 +57,8 @@ def test_target_retains_one_channel_without_temporary_files(monkeypatch):
     snapshot = series.snapshot
     assert snapshot.metadata.timestamp.minute == 4
     assert snapshot.metadata.wavelengths == (193,)
-    assert snapshot.data.shape == (1, 32, 32)
-    np.testing.assert_array_equal(snapshot.data[0], list(observations())[1].data[3])
+    assert snapshot.aia_data.shape == (1, 32, 32)
+    np.testing.assert_array_equal(snapshot.aia_data[0], list(observations())[1].aia_data[3])
 
 
 def test_target_ties_choose_earlier_and_channel_can_be_changed():
@@ -68,6 +70,22 @@ def test_target_ties_choose_earlier_and_channel_can_be_changed():
     assert series.snapshot.metadata.wavelengths == (171,)
     with pytest.raises(ValueError, match="absent"):
         make_series(snapshot_time="2023-08-01", snapshot_wavelength=999)
+
+
+def test_snapshot_keeps_goes_metadata_with_scalar_prediction_groundtruth():
+    original = next(observations())
+    sxr = {"xrsb_flux": 1e-6, "xrsa_flux": 1e-8, "satellite": "GOES-18"}
+    observation = foxes.Observation(
+        metadata=original.metadata, aia_data=original.aia_data,
+        harp_regions=original.harp_regions, sxr_data=sxr,
+    )
+    series = foxes.FOXESModel.predict_time_series(
+        SnapshotModel(), [observation], snapshot_time=observation.metadata.timestamp,
+    )
+    assert series.predictions[0].ground_truth == 1e-6
+    assert series.snapshot.sxr_data is sxr
+    assert series.snapshot.harp_regions is observation.harp_regions
+    assert list(series.full_disk_light_curve().columns) == ["total_flux", "ground_truth"]
 
 
 def test_no_target_retains_no_image(monkeypatch):
@@ -112,7 +130,7 @@ def test_snapshot_reuses_overlay_and_matches_colors(monkeypatch):
     assert "aia_image" not in calls[0]
     np.testing.assert_array_equal(snapshot_ax.images[0].get_array(), series.predictions[1].flux_map)
     aia_ax = ax.figure.axes[2]
-    np.testing.assert_array_equal(aia_ax.images[0].get_array(), series.snapshot.data[0])
+    np.testing.assert_array_equal(aia_ax.images[0].get_array(), series.snapshot.aia_data[0])
     assert not aia_ax.patches and not aia_ax.texts
     assert aia_ax.get_position().x0 > snapshot_ax.get_position().x0
     assert "AIA 193" in aia_ax.get_title()
@@ -169,10 +187,10 @@ def test_failed_prediction_raises():
 def test_snapshot_is_independent_of_source_and_input_order():
     source = list(observations((10, 4, 0)))
     series = foxes.FOXESModel.predict_time_series(SnapshotModel(), iter(source), snapshot_time="2023-08-01 00:05")
-    expected = source[1].data[3].copy()
-    source[1].data[:] = -99
+    expected = source[1].aia_data[3].copy()
+    source[1].aia_data[:] = -99
     assert series.snapshot.metadata.timestamp.minute == 4
-    np.testing.assert_array_equal(series.snapshot.data[0], expected)
+    np.testing.assert_array_equal(series.snapshot.aia_data[0], expected)
     assert [p.metadata.timestamp.minute for p in series.predictions] == [0, 4, 10]
 
 
@@ -184,8 +202,8 @@ def test_uncertainties_on_bands_and_snapshot_labels_and_toggle():
     assert all("±" in label.get_text() for label in ax.figure.axes[1].texts)
     curves = series.harp_light_curves()
     for polygon, harpnum in zip(ax.collections, curves):
-        sigma = curves[harpnum].flux_sum_uncertainty.iloc[0]
-        flux = curves[harpnum].flux_sum.iloc[0]
+        sigma = curves[harpnum].flux_std.iloc[0]
+        flux = curves[harpnum].total_flux.iloc[0]
         ys = np.concatenate([path.vertices[:, 1] for path in polygon.get_paths()])
         assert min(ys) == pytest.approx(flux - sigma)
         assert max(ys) == pytest.approx(flux + sigma)

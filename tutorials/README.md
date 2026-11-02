@@ -4,7 +4,10 @@ Start with [FOXES_Workshop.ipynb](FOXES_Workshop.ipynb), the combined 90-minute 
 
 The notebook covers the v2 package API first, then MCP tool discovery, AI agents, the UI, and science discussion. It uses the current uncertainty model and a legacy deterministic comparison from `model_assets/`. Package and MCP/UI integration is in progress, so their outputs can differ.
 
-The prepared [observation archives](saved_observations/README.md) are in `tutorials/saved_observations/`.
+Choose a data route in the workshop:
+
+- **Sections 1–4: already processed data.** Use the 121 prepared [observation archives](saved_observations/README.md) in `tutorials/saved_observations/`. After fetching the repository assets, no JSOC registration or data queries are needed.
+- **Section 5: optional downloads.** Register a JSOC email, choose your own timestamp or range, and enable the example you want. Processed downloads are saved separately in `foxes_outputs/workshop/my_observations/` and can be reloaded later.
 
 Supporting material is in [`extras/`](extras/README.md):
 
