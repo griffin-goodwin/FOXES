@@ -1,6 +1,6 @@
 # Additional FOXES tutorials
 
-Start with the combined [FOXES workshop](../FOXES_Workshop.ipynb). This folder preserves the original MCP and agent tutorials, their helpers, and the [standalone package demo](heliofoxes_demo/heliofoxes.ipynb).
+Start with the combined [FOXES workshop](../FOXES_Workshop.ipynb). This folder preserves the original MCP and agent tutorials and their helpers. The [saved workshop observations](../saved_observations/README.md) are beside the main workshop notebook.
 
 > **Reading this in the CORE repo?** This folder is a copy of
 > [`foxes-reflex/tutorials/`](https://github.com/FrontierDevelopmentLab/2026-HL-FOXES-UI/tree/main/foxes-reflex/tutorials)

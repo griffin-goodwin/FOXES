@@ -14,11 +14,11 @@ and suggested prompts participants can bring to their own AI assistant.
   provides, and how can they be used in your work? Discuss the
   structure of the FOXES repo and what each Python file does and how
   they can be run. Each of notebooks 0 to 4 ends with an optional
-  section that calls `helio_foxes` directly (`load_model`, `predict`,
-  `plot_flux_map`, `plot_uncertainty_map`) on the saved observation
-  of the 2024-03-23 X1.1 flare, and checks that it gives the MCP
-  server's answer; [`heliofoxes_demo`](heliofoxes_demo/heliofoxes.ipynb)
-  is the full package tour.
+  section that calls `helio_foxes` v2 directly (`FOXESModel.predict`,
+  `Prediction.plot_flux_map`, `Prediction.plot_uncertainty_map`) on a saved
+  observation of the 2024-03-23 X1.1 flare. The MCP/UI backend is separate,
+  so package and server results can differ.
+  [`FOXES_Workshop.ipynb`](../FOXES_Workshop.ipynb) is the full package tour.
 - Drive FOXES through its MCP tools from an LLM agent client. This
   covers:
   - Find events with `find_flare_events`.

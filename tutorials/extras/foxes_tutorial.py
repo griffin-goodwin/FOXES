@@ -806,20 +806,16 @@ def _default_core_dir() -> Path:
 
 
 CORE_DIR = Path(os.environ.get("FOXES_CORE_DIR") or _default_core_dir())
-_WEIGHTS_DIR = "forecasting/trained_weights_and_normalization"
-# Model name on the MCP server -> checkpoint in CORE. "foxes" is the file
-# the CORE demo notebook calls "Deterministic".
+_WEIGHTS_DIR = "model_assets"
+# Package checkpoint names; the MCP server has a separate model registry.
 HELIO_FOXES_CHECKPOINTS = {
-    "foxes": f"{_WEIGHTS_DIR}/inverted-attention-mask.ckpt",
-    "complex": f"{_WEIGHTS_DIR}/updated_architecture_checkpoints/ComplexModel.ckpt",
-    "lighter": f"{_WEIGHTS_DIR}/updated_architecture_checkpoints/SlightlyLighterModel.ckpt",
+    "foxes": f"{_WEIGHTS_DIR}/LegacyModels/inverted-attention-mask.ckpt",
+    "uncertainty": f"{_WEIGHTS_DIR}/UncertaintyModel.ckpt",
 }
 # The CORE repository's saved observations: 2024-03-23 00:45 to 02:45 UTC,
-# every minute, which covers the X1.1 flare peak at 01:33. Current CORE
-# keeps them under tutorials/extras/; older checkouts under tutorials/.
+# every minute, which covers the X1.1 flare peak at 01:33.
 SAVED_OBSERVATIONS_DIRS = (
-    "tutorials/extras/heliofoxes_demo/saved_observations",
-    "tutorials/heliofoxes_demo/saved_observations",
+    "tutorials/saved_observations",
 )
 # A real checkpoint is hundreds of MB; a Git LFS pointer is ~130 bytes.
 _LFS_POINTER_MAX_BYTES = 1024
@@ -850,7 +846,7 @@ def _core_file(*candidates: str) -> Path:
 
 
 def heliofoxes_checkpoint(model: str) -> Path:
-    """The CORE checkpoint for an MCP model name (foxes, complex, lighter)."""
+    """The CORE checkpoint for a package model (foxes or uncertainty)."""
     return _core_file(HELIO_FOXES_CHECKPOINTS[model])
 
 

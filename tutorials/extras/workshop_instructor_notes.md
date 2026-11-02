@@ -1,6 +1,6 @@
 # FOXES workshop preparation
 
-[FOXES_Workshop.ipynb](../FOXES_Workshop.ipynb), draft **v0.1.0**, is the single
+[FOXES_Workshop.ipynb](../FOXES_Workshop.ipynb), draft **v0.2.0**, is the single
 90-minute workshop notebook. Its order is **package functionality and API recipes
 → original MCP tool-listing step → Alison's original agent chapter → Alison's
 illustrated website chapter → science questions**. Her full explanations,
@@ -10,14 +10,14 @@ The version is recorded in the notebook title and metadata.
 ## Session plan
 
 I would run this as one investigation of one event, followed by short interface
-exercises. Compare the original FOXES checkpoint and the two experimental Gaussian variants on one observation, then use one selected
+exercises. Compare the original FOXES checkpoint and the current uncertainty model on one observation, then use one selected
 model for the full series. Participants leave with a model comparison, regional
 fluxes, one-minute curves, exported files, and a concrete science question.
 
 | Minutes | Lead with | Participant action |
 |---|---|---|
 | 0–8 | Paper motivation and inputs | Explain full-disk versus regional information; load the observation and seven AIA channels |
-| 8–23 | Experimental model and alternatives | Lead with Complex Gaussian, emphasize its experimental status, and show how to select deterministic FOXES |
+| 8–23 | Current model and legacy comparison | Load the v2 uncertainty model, discuss its evaluation, and select deterministic FOXES |
 | 23–35 | Spatial attribution | Identify a leading region, compare AIA and flux views, inspect variance attribution |
 | 35–50 | Evolution through the event | Run all 121 one-minute observations with the selected model; change regions and display settings |
 | 50–60 | Use the results in your own work | Save/reload an observation, export tables/plots, load a processed array and NPY file |
@@ -36,16 +36,15 @@ fluxes, one-minute curves, exported files, and a concrete science question.
   curve; a single event is not a model-quality ranking.
 - Open with the short, cited paper background and distinguish the paper's
   deterministic model from the newer package examples. The main demonstration
-  uses `MODEL_NAME = "Complex Gaussian (experimental)"` for maps, uncertainty,
-  and the full one-minute series. Emphasize that its prediction quality, spatial
-  maps, and uncertainty calibration remain under evaluation.
+  uses `MODEL_NAME = "Uncertainty model (v2)"` for maps, uncertainty,
+  and the full one-minute series. Refer to its separate evaluation results; regional maps and local variance attribution still need independent validation.
 - For deterministic output, change the single setting to
   `MODEL_NAME = "FOXES (paper)"` and rerun the model/analysis cells. The uncertainty
   example then skips cleanly, and the series has no Gaussian bands.
 - Use the scalar comparison to explain model selection and uncertainty fields.
   The local/global attention ablation checkpoints and five-way map grid were
   removed. Spatial attribution uses the selected model. The paper's reported
-  evaluation score must not be presented as validation of the Gaussian variants.
+  evaluation score describes the deterministic model; use the separate v2 evaluation for the uncertainty checkpoint.
 - Use the live cells as instructor demonstrations. With a slow network, show
   the code and continue with the saved results; do not use class time installing
   packages or waiting for every laptop to download the same frames.
@@ -83,22 +82,21 @@ Installation, asset downloads, server startup, and API-key configuration happen
 before the 90 minutes. The notebook now starts with the Conda environment,
 editable install, Git LFS download, kernel registration, and Jupyter launch
 commands, followed by optional MCP/agent dependencies. Follow the CORE checkout's
-[environment setup](../../docs/workflows.md#2-create-an-environment), then restart
+installation cell in [the workshop](../FOXES_Workshop.ipynb), then restart
 the notebook kernel. Check the printed import path and model selector.
 
-Fetch these three existing checkpoint files with Git LFS:
+Fetch these two checkpoint files with Git LFS:
 
-| Notebook name | Path under `forecasting/trained_weights_and_normalization/` |
+| Notebook name | Path under `model_assets/` |
 |---|---|
-| Complex Gaussian (experimental) — default | `updated_architecture_checkpoints/ComplexModel.ckpt` |
-| FOXES (paper) — deterministic alternative | `inverted-attention-mask.ckpt` |
-| Lighter Gaussian (experimental) | `updated_architecture_checkpoints/SlightlyLighterModel.ckpt` |
+| Uncertainty model (v2) — default | `UncertaintyModel.ckpt` |
+| FOXES (paper) — deterministic alternative | `LegacyModels/inverted-attention-mask.ckpt` |
 
 Reuse these files; no copies are needed in the demo directory. The notebook
 keeps only the selected predictor plus one comparison model loaded at a time.
-Its `predictions` dictionary retains returned maps and metadata, not three models.
+Its `predictions` dictionary retains returned maps and metadata.
 
-The 121 observation archives in `tutorials/extras/heliofoxes_demo/saved_observations/`
+The 121 observation archives in `tutorials/saved_observations/`
 cover March 23, 2024, 00:45–02:45 UTC at one-minute cadence. All are used, without
 subsampling. Rehearse the full selected-model series on a representative laptop.
 `DEVICE` can select `auto`, `cpu`, `cuda`, or `mps`.
@@ -106,16 +104,16 @@ subsampling. Rehearse the full selected-model series on a representative laptop.
 The main saved observation and retained snapshot are **March 23, 2024,
 01:15:00 UTC**. The optional live range is 01:14–01:16 UTC around that same time.
 
-The newer Gaussian checkpoints are not yet validated for prediction quality,
-spatial maps, or uncertainty calibration. Model intervals and patch/regional
+The uncertainty model has separate [evaluation results](../../docs/results.md);
+these do not establish regional-map accuracy or calibrated local error bars. Model intervals and patch/regional
 variance attribution are demonstrations of available outputs, not established
-calibrated local error bars. Do not treat differences between the five example
+calibrated local error bars. Do not treat differences between the example
 predictions as evidence that one model is generally superior.
 
 ### Data and live modes
 
 - `Observation.load` / `load_observations` use prepared data without network access.
-- `RUN_LIVE_SINGLE` calls `fetch_observation` for one timestamp.
+- `RUN_LIVE_SINGLE` calls `fetch` for one timestamp.
 - `RUN_LIVE_DEMO` streams three one-minute observations directly into prediction.
   `save_dir=None` ensures a fresh download. AIA uses a bulk range query; HARP
   and GOES enrichment are per timestamp. This is live processing of published
@@ -126,8 +124,7 @@ predictions as evidence that one model is generally superior.
   To demonstrate saving new downloads, use a separate output directory; never
   overwrite the supplied observation assets during class.
 - `RUN_FITS_DEMO` requires seven participant-supplied FITS files and matching
-  observation time. An extra AIA normalization artifact is applied only if
-  required by the selected checkpoint, once in the processor or predictor.
+  observation time. Use the preprocessing expected by the selected checkpoint before wrapping the stack as an observation.
 - `RUN_COMPONENT_DEMO` demonstrates independent AIA/HARP/GOES fetching and a
   supplementary-only observation. It requires live access and a JSOC email.
 
@@ -244,11 +241,11 @@ tool access and interactive exploration.
 
 | Source | Role in the combined notebook |
 |---|---|
-| Package demo (`heliofoxes_demo/heliofoxes.ipynb`) | Opening functionality walkthrough, original model plus two experimental Gaussian variants, and complete API workflows |
+| Package walkthrough (sections 1–5 of `FOXES_Workshop.ipynb`) | Current uncertainty model, a legacy deterministic comparison, and complete API workflows |
 | MCP section 0, step 1 (`00_setup_and_connect.ipynb`) | Section 6: list the server's tools and explain that package integration is in progress |
 | Agent section 4 (`04_ask_in_plain_english.ipynb`) | Section 7: all 20 nonempty original cells, with original questions, complete saved replies/tool traces/images, plus live controls |
 | Website section 5 (`05_explore_the_website.ipynb`) | Section 8: all 13 nonempty original cells and nine screenshots; use the short presenter route during the session |
-| MCP science sections 1–3 | Kept as references; their prediction/map/curve exercises are not repeated after the package demo |
+| MCP science sections 1–3 | Kept as references; their prediction/map/curve exercises are not repeated after the package walkthrough |
 
 Section 9 contains the science questions. There is no API appendix after the
 website: all package functionality and recipes come first.
@@ -262,38 +259,33 @@ cover paths requiring user data or live sources.
 
 | Export | Where it is shown |
 |---|---|
-| `Observation` | Load an archive; `from_array`, `from_npy`, `save`, `load`; explicit construction in the custom-geometry recipe |
-| `ObservationMetadata` | Timestamp/channel/crop metadata; explicit construction in the custom-geometry recipe |
-| `ObservationProcessor` | Configured sources and geometry; `fetch_observation`, `iter_observations`, per-call switches, saving/resuming |
-| `AIAProcessor` | `process_files` in the local-FITS recipe; `fetch_date` in the independent-source recipe |
-| `HARPProcessor` | Independent `fetch_date`, crop projection, and box expansion in the independent-source recipe |
-| `SXRProcessor` | Independent `fetch_date`, tolerance, and satellite selection in the independent-source recipe |
-| `Predictor` | Selected reusable predictor; `predict`, `predict_series`; direct constructor with normalization in the local-FITS recipe |
+| `Observation` | Load an archive; `from_array`, `save`, `load`; arrays loaded with `numpy.load` in the NPY recipe |
+| `ObservationFetcher` | Configured sources and geometry; `fetch`, `fetch_range`, per-call switches, saving/resuming |
+| `AIAProcessor` | `process_files` in the local-FITS recipe; `fetch` in the independent-source recipe |
+| `HARPProcessor` | Independent `fetch`, crop projection, and box expansion in the independent-source recipe |
+| `SXRProcessor` | Independent `fetch`, tolerance, and satellite selection in the independent-source recipe |
+| `FOXESModel` | Selected reusable predictor; `predict`, `predict_time_series`; direct constructor in the local-FITS recipe |
 | `Prediction` | Flux, map, intervals, patch/regional variance attribution, metadata, and GOES; new box sums from existing map in the prediction-reuse recipe |
-| `PredictionSeries` | Full series, `to_dataframe`, `harp_light_curves`, `plot`, retained snapshot; construction from existing predictions in the prediction-reuse recipe |
-| `load_model` | Original model plus two experimental checkpoint alternatives; device choice |
-| `predict` | Convenience function for an observation; predictor method also shown for arrays/observations |
+| `PredictionTimeSeries` | Full series, `full_disk_light_curve`, `harp_light_curves`, `plot_light_curves`, retained snapshot; construction from existing predictions in the prediction-reuse recipe |
 | `load_observations` | Full one-minute archive replay |
 | `parse_timestamp` | Practical string/NumPy formats, offsets, UTC interpretation, and a rejected ambiguous date |
-| `plot_flux_map` | Selected-model flux contributions (Complex Gaussian by default), HARP boxes, AIA background, explicit regions and label/color controls |
-| `plot_uncertainty_map` | Gaussian patch variance attribution |
+| `Prediction.plot_flux_map` | Selected-model flux contributions (the current uncertainty model by default), HARP boxes, AIA background, explicit regions and label/color controls |
+| `Prediction.plot_uncertainty_map` | Gaussian patch variance attribution |
 
 The notebook's `RUN_API_HELP` cell opens complete signatures/docstrings for any
 API item. The [usage guide](../../docs/python_api.md) contains the detailed behavior
 of source toggles, timestamps, crop geometry, normalization, missing values,
 uncertainty, snapshots, custom axes, plot thresholds, and labels.
 
-## Draft validation
+## Validation
 
-On October 30, 2026, all 21 package code cells ran successfully with Complex
-Gaussian as the default. The series used all 121 observations with verified
-one-minute spacing; the four figures were inspected. The full package run took
-about 93 seconds on this machine's CPU. The deterministic selection's uncertainty
-branch was also checked: it skips Gaussian output without switching models.
-The attention-ablation grid remains removed. These execution checks do not
-establish scientific prediction quality or uncertainty calibration.
+On November 2, 2026, all 21 package code cells ran with `helio_foxes` 2.0.0 on CPU, including the full 121-observation series, archive round trips, and custom plot recipe. The five generated figures were checked, and the deterministic uncertainty branch skipped cleanly. The repository suite passed 252 tests and eight subtests. Restart the kernel
+and run from the setup cell after updating the editable installation. Old package
+outputs were cleared so they cannot be mistaken for the current checkpoint.
 
-Alison's original tool-listing, agent, and website chapters and recorded outputs
-are unchanged. Live downloads, FITS preprocessing, providers, and the website
-need rehearsal on the actual deployment. Software execution checks do not
-establish scientific prediction quality or uncertainty calibration.
+The original MCP tool-listing, agent, and website chapters retain their server
+outputs. Optional package comparisons use the current uncertainty model and the
+legacy deterministic model; MCP's `complex` and `lighter` names still refer to its
+separate backend. Live downloads, FITS inputs, providers, and the website need
+rehearsal on the actual deployment. Execution checks do not establish scientific
+prediction quality or uncertainty calibration.

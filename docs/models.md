@@ -1,44 +1,45 @@
-# Model background
+# Models and Checkpoints
 
-[Back to the README](../README.md) · [Checkpoint files and inference](workflows.md#2-run-inference)
+## Download a Checkpoint
 
-## Original FOXES abstract
-The solar soft X-ray (SXR) irradiance is a long-standing proxy of solar activity, used for the classification of flare strength. As a result, the flare class, along with the SXR light curve, are routinely used as the primary input to many forecasting methods, from coronal mass ejection speed to energetic particle output. However, the SXR irradiance lacks spatial information leading to dubious classification during periods of high activity, and is  applicable only for observations from Earth orbit, hindering forecasting for other places in the heliosphere. This work introduces the Framework for Operational X-ray Emission Synthesis (FOXES), a Vision Transformer-based approach for translating Extreme Ultraviolet (EUV) spatially-resolved observations into SXR irradiance predictions. The model produces two outputs: (1) a global SXR flux prediction and (2) per-patch flux contributions, which offer a spatially resolved interpretation of where the model attributes SXR emission. This paves the way for EUV-based flare detection to be extended beyond Earth's line of sight, allowing for a more comprehensive and reliable flare catalog to support robust, scalable, and real-time forecasting, extending our monitoring into a true multiviewpoint system.
+Checkpoints are distributed separately from the Python package. Pass a name
+from the first column to `FOXESModel` and it's downloaded the first time and
+cached in `~/.cache/helio_foxes` (or `HELIO_FOXES_CACHE`). You can also
+download a file yourself, or run `git lfs pull` from a clone of the repository,
+and pass its path instead.
 
-**Team**: Griffin Goodwin, Alison March, Jayant Biradar, Christopher Schirninger, Robert Jarolim, Angelos Vourlidas, Viacheslav Sadykov, Lorien Pratt
+| Name | Repository path | Model | Download |
+| --- | --- | --- | --- |
+| `"uncertainty"` (default) | `model_assets/UncertaintyModel.ckpt` | Current model: local + global attention, with Gaussian uncertainty | [Weights](https://media.githubusercontent.com/media/griffin-goodwin/FOXES/main/model_assets/UncertaintyModel.ckpt) |
+| `"inverted-attention-mask"` | `model_assets/LegacyModels/inverted-attention-mask.ckpt` | Legacy deterministic, distant-patch attention *(paper model)* | [Weights](https://media.githubusercontent.com/media/griffin-goodwin/FOXES/main/model_assets/LegacyModels/inverted-attention-mask.ckpt) |
+| `"localized-attention-mask"` | `model_assets/LegacyModels/localized-attention-mask.ckpt` | Legacy deterministic, local attention | [Weights](https://media.githubusercontent.com/media/griffin-goodwin/FOXES/main/model_assets/LegacyModels/localized-attention-mask.ckpt) |
+| `"no-attention-mask"` | `model_assets/LegacyModels/no-attention-mask.ckpt` | Legacy deterministic, full attention | [Weights](https://media.githubusercontent.com/media/griffin-goodwin/FOXES/main/model_assets/LegacyModels/no-attention-mask.ckpt) |
 
----
+## Current Uncertainty Model
 
-## The Original FOXES Model
+`UncertaintyModel.ckpt` consists of a local transformer backbone (3 x 3 attention) + a global attention transformer with an uncertainty MLP head.
 
-The original model predicts a raw SXR flux contribution for each image patch.
-Its three trained checkpoints use **global**, **local**, or **inverted**
-attention. The model converts patch logits to flux and clamps very small
-contributions to a positive floor (`1e-15` W/m²). Maps with many contributions
-near that floor can appear sparse. In the evaluations run so far, global RMSE and MSE were
-good, but the spatial maps for weak flares and quiet-Sun images were less
-convincing. This motivated the updated model below.
+No legacy correction is applied to it. The SXR normalization is stored
+inside the checkpoint, so you don't need a separate normalization file.
 
-## The Updated (Post Publication) FOXES Model: Local + Global Context
+## Legacy Models
 
-The maintained model in this repository extends the released FOXES patch
-predictor. Local attention builds a feature for each AIA image patch. Patch
-flux starts from a positive, image-wide baseline divided across the patches;
-each patch's output scales its share. A global query summarizes projected
-patches from the original AIA image. Each patch's correction combines that
-shared context, its projected image patch, and its local Transformer features
-to adjust its flux contribution. The corrected patch fluxes sum to the
-full-disk SXR prediction.
+The three deterministic checkpoints were trained on an older version of the
+SXR targets and don't produce uncertainty estimates. Loading one by name turns
+on the legacy correction automatically:
 
-This local + global design produces **less sparse, visually better spatial
-flux maps** in the examples examined so far. It also predicts a global
-Gaussian uncertainty and a map of each patch's contribution to that variance.
-The uncertainty map is an attribution of global uncertainty; there are no patch-level SXR labels
-to establish calibrated local error bars.
+```python
+import helio_foxes
 
-The tradeoff is **somewhat worse global SXR prediction performance** than the
-original released FOXES model in the evaluations run so far. The visual map
-improvement is qualitative.
-The newer local + global checkpoints listed in the [workflow guide](workflows.md#2-run-inference) have **not yet been
-validated**; these earlier observations should not be read as evaluation
-results for either new checkpoint file.
+model = helio_foxes.FOXESModel("inverted-attention-mask")
+```
+
+If you load a legacy checkpoint from a file path instead, pass
+`legacy_model=True` yourself, since FOXES can't tell from the path. Pass
+`legacy_model=False` to see the uncorrected output.
+
+With the correction on, any prediction before **2016-11-19 00:00 UTC** is
+multiplied by **0.7** (to remove a SWPC scaling bias), and anything after is left alone. The factor applies to
+both the full-disk flux and the patch map, so they still add up. Each
+prediction needs a timestamp for this to work; an `Observation` already
+carries one.
