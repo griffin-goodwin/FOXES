@@ -5,7 +5,8 @@ the loop): it calls a tool by name, reads the structured result, and
 displays it as a table or an image. These helpers keep that to one line
 per call, so the notebooks can focus on the science.
 
-The server must already be running (see tutorials/extras/README.md):
+The server must already be running (see section 6.0 of
+tutorials/FOXES_Workshop.ipynb):
 
     foxes mcp --transport http --port 8123
 
@@ -135,7 +136,7 @@ class StatusBar:
 def _not_running() -> ConnectionError:
     return ConnectionError(
         f"Could not reach the FOXES MCP server at {MCP_URL}. Is it "
-        "running? See tutorials/extras/README.md, step 3."
+        "running? See section 6.0 of FOXES_Workshop.ipynb."
     )
 
 
@@ -278,7 +279,7 @@ def fetch_image_url(url: str) -> bytes:
         raise ConnectionError(
             f"Could not load {url}. Image links are served by the Reflex "
             "dashboard: is `uv run reflex run` running? See "
-            "tutorials/extras/README.md, step 3."
+            "section 6.0 of FOXES_Workshop.ipynb."
         ) from exc
 
 
@@ -583,7 +584,8 @@ def _fetch_hmi_magnetogram(timestamp: str):
     if not email:
         raise RuntimeError(
             "HMI data comes straight from JSOC and needs FOXES_JSOC_EMAIL "
-            "in foxes-reflex/.env (see tutorials/extras/README.md, step 2)."
+            "in the CORE checkout's .env (see section 5 of "
+            "FOXES_Workshop.ipynb)."
         )
     client = drms.Client(email=email)
     center = datetime.fromisoformat(timestamp)

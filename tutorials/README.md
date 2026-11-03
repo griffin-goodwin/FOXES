@@ -1,6 +1,6 @@
 # FOXES workshop
 
-Start with [FOXES_Workshop.ipynb](FOXES_Workshop.ipynb), the combined 90-minute hands-on workshop. Installation instructions are at the top.
+Start with [FOXES_Workshop.ipynb](FOXES_Workshop.ipynb), the combined 90-minute hands-on workshop. Installation instructions are at the top. Sections 6–8 also need the FOXES MCP server and dashboard running on your machine, from the [2026-HL-FOXES-UI](https://github.com/FrontierDevelopmentLab/2026-HL-FOXES-UI) repository: see section 6.0 of the notebook, and section 7.2 to connect them to your own AI app.
 
 The notebook covers the v2 package API first, then MCP tool discovery, AI agents, the UI, and science discussion. It uses the current uncertainty model and a legacy deterministic comparison from `model_assets/`. Package and MCP/UI integration is in progress, so their outputs can differ.
 
