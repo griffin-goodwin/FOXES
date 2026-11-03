@@ -89,8 +89,8 @@ computed answer below, pulled straight from its saved cell output:
    flare, like Step 4 asks."*
 
    Answer: the real ratios (FOXES predicted flux / GOES actual flux)
-   are X3.9 = 0.57, X8.8 = 1.01, M1.8 = 0.85, C8.1 = 1.05 (FOXES
-   predicted C8.5 for that one).
+   are X3.9 = 1.02 (FOXES predicted X4.0), X8.8 = 0.55 (X4.8),
+   M1.8 = 0.50 (C9.3) and C8.1 = 1.09 (C8.9).
 
 3. *"In one sentence: what goes into FOXES, and what comes out?"*
 
@@ -98,9 +98,9 @@ computed answer below, pulled straight from its saved cell output:
 
 4. *"Which workshop flare was predicted best, and which worst?"*
 
-   Answer: using the ratios above, **best is X8.8** (ratio 1.01, an
-   almost exact match), **worst is X3.9** (ratio 0.57, the most
-   underpredicted of the four).
+   Answer: using the ratios above, **best is X3.9** (ratio 1.02, an
+   almost exact match), **worst is M1.8** (ratio 0.50: FOXES predicted
+   C9.3, a class too low), with X8.8 close behind (0.55).
 
 5. *"A ratio of 0.5 and a ratio of 2.0 are equally far off, in opposite
    directions. Why is a ratio a better way to compare than a difference
@@ -135,18 +135,16 @@ about):
 3. *"Which region produced the X3.9 flare at 06:54 on 2024-05-10? How
    sure does the model seem, based on its share of the total?"*
 
-   Answer: **HARP 11149 (AR13664/AR13668), at 97.5% of the total
-   predicted flux** (goes_class X2.2 for that region alone). Note the
-   notebook's own worked `FLARE` example earlier in this notebook
-   actually uses `2024-05-10T08:54:00`, not `06:54:00` (where the same
-   region is 81.43%), so this Check-yourself question genuinely needs
-   a fresh call, not just reading back Step 1's output.
+   Answer: **HARP 11149 (AR13664/AR13668), at 99.4% of the total
+   predicted flux** (goes_class X3.9 for that region alone), a near
+   certain attribution. The notebook's `FLARE` is this same timestamp,
+   so Step 4's table already shows it.
 
 4. *"At 12:00 on 2026-02-01, which region dominates? Is it a clear
    winner, or is the flux spread across several regions?"*
 
-   Answer: **AR14366, at 93.46%** of total flux, a clear winner; the
-   next-largest contributor is only 1.33%.
+   Answer: **AR14366, at 90.42%** of total flux, a clear winner; the
+   next-largest contributor is only 3.24%.
 
 5. *"Does the leading region stay the same all day, in Step 6's flux
    curve?"*
@@ -165,15 +163,15 @@ the notebook's real 32,163-row accuracy table:
    notebook's accuracy table?"*
 
    Answer: close, but not uniform. Real medians: **B = 1.00, C = 0.98,
-   M = 1.10, X = 0.99** (sample sizes 9,614 / 21,613 / 357 / 19
+   M = 1.10, X = 0.91** (sample sizes 9,626 / 21,632 / 376 / 29
    respectively).
 
-2. *"The X3.9 flare in notebook 1 had a ratio of 0.57. Is that typical
+2. *"The X3.9 flare in notebook 1 had a ratio of 1.02. Is that typical
    for X flares here, or an outlier?"*
 
-   Answer: the X-class median here is 0.99 (n=19), so 0.57 sits well
-   below it: an outlier, not typical X-class scatter. With only 19 X
-   flares, though, the median itself is uncertain.
+   Answer: typical. The X-class median here is 0.91 (n=29), and 1.02 is
+   only a little above it, well within normal X-class scatter. With
+   only 29 X flares, though, the median itself is uncertain.
 
 3. *"Two HARP boxes can overlap. What happens to the flux in the
    overlap?"*
@@ -264,7 +262,7 @@ Some of the ten have been run so far:
    event on 2026-02-01 at noon, and what share of the total did it
    account for?"*
 
-   Answer: Active region NOAA AR 14366 (HARP 14355) produced almost all of the SXR flux during the flare event on 2026-02-01 at noon, accounting for 93.46% of the total predicted full-disk SXR flux (direct `get_active_region_flux` result, as in notebook 2, Step 5).
+   Answer: Active region NOAA AR 14366 (HARP 14355) produced almost all of the SXR flux during the flare event on 2026-02-01 at noon, accounting for 90.42% of the total predicted full-disk SXR flux (direct `get_active_region_flux` result, as in notebook 2, Step 5).
 
 7. *"Plot the per-region flux curve for every tracked region between
    2023-08-05 and 2023-08-06, using a 3-hour cadence.".*

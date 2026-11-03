@@ -151,10 +151,29 @@ cells replaces those named demonstration outputs.
 
 ## MCP and dashboard setup
 
-The server and dashboard live in the separate `2026-HL-FOXES-UI` checkout, under
-`foxes-reflex/`. Follow that checkout's setup instructions. Run those services in
-their own environment; participants only need a client connection. The package
-workshop does not require combining the CORE and UI environments.
+Participants run the server and dashboard on their own machines. Section 6.0
+of the workshop notebook has their steps: clone
+[2026-HL-FOXES-UI](https://github.com/FrontierDevelopmentLab/2026-HL-FOXES-UI),
+run `uv sync` in `foxes-reflex/`, point `FOXES_DB_PATH` at the downloaded
+`workshop.db`, and start both servers. Section 7.2 connects the same server to
+participants' own AI apps (Claude Code, Claude Desktop, Cursor, VS Code,
+Antigravity). The CORE and UI environments stay separate: the notebook kernel
+only needs the client packages listed below.
+
+Before the session:
+
+- Host `workshop.db` (about 1 GB) and put its link in section 6.0, step 2. It
+  holds every timestamp the notebook and its supporting tutorials use, computed
+  with helio-foxes 2.0.2 and the `uncertainty` checkpoint, plus the dashboard
+  demo's 2023-08-01 to 2023-08-02 range at 15-minute cadence.
+- `FOXES_NETWORK_TIMEOUT_SECONDS` is ignored when set in `.env`: the server
+  applies its 30-second default before it reads `.env`. JSOC can take about 50
+  seconds to answer a 6-hour query, so section 6.0 sets it on the command line
+  instead. Drop that prefix once the server is fixed.
+- The UI repo's root `.mcp.json` points Claude Code at port 8765, not 8123. Fix
+  it, or warn participants who open Claude Code inside that repo.
+- Try each section 7.2 app config you plan to show on one machine first. Only
+  the Claude Desktop config has been used before.
 
 Section 6 includes the original imports, step-1 explanation, tool-listing
 cell and output, and source tool overview from `00_setup_and_connect.ipynb`.
@@ -231,10 +250,11 @@ runs the original connection check, adapted to `FOXES_TUTORIAL_WEB_URL`. Its
 recorded link remains visible when the notebook is first opened. The original
 screenshots and examples show their historical timestamps and server results.
 
-Use a shared, prepared server for the room if available. Provide a cached
-timestamp and a short cached range for UI exploration, and rehearse the dashboard
-exercise on that deployment. Avoid launching a roomful of uncached time-range
-predictions during the short demonstration.
+With `workshop.db`, every participant's own server answers the prepared
+timestamps and the demo's 2023-08-01 to 2023-08-02 range instantly. Rehearse the
+dashboard exercise on that data. Avoid launching a roomful of uncached time-range
+predictions during the short demonstration: each uncached timestamp is a live
+JSOC download, and 30 laptops hitting JSOC at once will be slow.
 
 The existing [agent notebook](04_ask_in_plain_english.ipynb) remains the reference
 for setting up its in-notebook agent.
