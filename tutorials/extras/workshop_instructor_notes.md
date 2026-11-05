@@ -321,7 +321,7 @@ outputs were cleared so they cannot be mistaken for the current checkpoint.
 
 The original MCP tool-listing, agent, and website chapters retain their server
 outputs. Optional package comparisons use the current uncertainty model and the
-legacy deterministic model; MCP's `complex` and `lighter` names still refer to its
-separate backend. Live downloads, FITS inputs, providers, and the website need
+legacy deterministic model; on a helio-foxes 2.0.2 MCP server these are `foxes` and
+`inverted-attention-mask`. Live downloads, FITS inputs, providers, and the website need
 rehearsal on the actual deployment. Execution checks do not establish scientific
 prediction quality or uncertainty calibration.

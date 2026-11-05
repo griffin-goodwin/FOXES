@@ -10,8 +10,8 @@ Start with the combined [FOXES workshop](../FOXES_Workshop.ipynb). This folder p
 > the UI repo: clone 2026-HL-FOXES-UI and follow the setup below from
 > its `foxes-reflex/` folder, opening the notebooks from there. Notebook
 > 3's Part D, `list_models` and the optional `helio_foxes` sections need
-> the server from the UI repo's `feat/helio-foxes-uncertainty` branch,
-> which adds the uncertainty models.
+> a helio-foxes 2.0.2 server (the UI repo's `main` branch), where the
+> default `foxes` model is the Uncertainty checkpoint.
 
 Jupyter notebooks that teach FOXES by calling its MCP tools directly
 from Python. Parts 0 to 3 use no AI agent and no API key: each cell
@@ -157,7 +157,7 @@ Without it, skip those sections: nothing else depends on them.
 - If you change `WORKSHOP_FLARES`, the new timestamps must be cached
   before the session. Running the notebooks once does that.
 - Notebook 3, Part C uses Aatiya's per-region flare catalog, included as
-  `Utilities/flare_catalog_abcmx_full.csv` alongside these notebooks (about 32 MB), and
+  `Utilities/flare_catalog_abcmx_full.csv` alongside these notebooks (about 27 MB), and
   reads it automatically. The scripts that built it (on the DGX) are on
   the `aatiya` branch of the CORE repo. If the file is missing, Part C is
   skipped and everything else still runs.
