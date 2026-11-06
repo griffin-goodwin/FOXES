@@ -64,8 +64,8 @@ from google.adk.tools.mcp_tool.mcp_session_manager import (  # noqa: E402
 from google.adk.tools.mcp_tool.mcp_toolset import McpToolset  # noqa: E402
 from google.genai import types  # noqa: E402
 
-# A key in foxes-reflex/.env works too; a key already in the environment
-# wins.
+# A key in the .env at the root of the checkout works too; a key already
+# in the environment wins.
 load_dotenv(Path(__file__).resolve().parents[2] / ".env")
 
 GEMINI_MODEL = os.environ.get("GEMINI_MODEL", "gemini-3.6-flash")
