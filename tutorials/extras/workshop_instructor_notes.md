@@ -164,14 +164,11 @@ Before the session:
 
 - Host `workshop.db` (about 1 GB) and put its link in section 6.0, step 2. It
   holds every timestamp the notebook and its supporting tutorials use, computed
-  with helio-foxes 2.0.2 and the `uncertainty` checkpoint, plus the dashboard
+  with helio-foxes 2.0.3 and its retrained `uncertainty` checkpoint, plus the dashboard
   demo's 2023-08-01 to 2023-08-02 range at 15-minute cadence.
-- `FOXES_NETWORK_TIMEOUT_SECONDS` is ignored when set in `.env`: the server
-  applies its 30-second default before it reads `.env`. JSOC can take about 50
-  seconds to answer a 6-hour query, so section 6.0 sets it on the command line
-  instead. Drop that prefix once the server is fixed.
-- The UI repo's root `.mcp.json` points Claude Code at port 8765, not 8123. Fix
-  it, or warn participants who open Claude Code inside that repo.
+- The server now reads `FOXES_NETWORK_TIMEOUT_SECONDS` from `.env` and
+  defaults to 180 seconds, enough for JSOC's slowest range queries, so it no
+  longer needs setting on the command line.
 - Try each section 7.2 app config you plan to show on one machine first. Only
   the Claude Desktop config has been used before.
 
@@ -321,7 +318,7 @@ outputs were cleared so they cannot be mistaken for the current checkpoint.
 
 The original MCP tool-listing, agent, and website chapters retain their server
 outputs. Optional package comparisons use the current uncertainty model and the
-legacy deterministic model; on a helio-foxes 2.0.2 MCP server these are `foxes` and
+legacy deterministic model; on a helio-foxes 2.0.3 MCP server these are `foxes` and
 `inverted-attention-mask`. Live downloads, FITS inputs, providers, and the website need
 rehearsal on the actual deployment. Execution checks do not establish scientific
 prediction quality or uncertainty calibration.
