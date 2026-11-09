@@ -10,7 +10,7 @@ Start with the combined [FOXES workshop](../FOXES_Workshop.ipynb). This folder p
 > the UI repo: clone 2026-HL-FOXES-UI and follow the setup below from
 > its `foxes-reflex/` folder, opening the notebooks from there. Notebook
 > 3's Part D, `list_models` and the optional `helio_foxes` sections need
-> a helio-foxes 2.0.2 server (the UI repo's `main` branch), where the
+> a helio-foxes 2.0.3 server (the UI repo's `main` branch), where the
 > default `foxes` model is the Uncertainty checkpoint.
 
 Jupyter notebooks that teach FOXES by calling its MCP tools directly
