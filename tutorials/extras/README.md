@@ -10,7 +10,7 @@ Start with the combined [FOXES workshop](../FOXES_Workshop.ipynb). This folder p
 > the UI repo: clone 2026-HL-FOXES-UI and follow the setup below from
 > its `foxes-reflex/` folder, opening the notebooks from there. Notebook
 > 3's Part D, `list_models` and the optional `helio_foxes` sections need
-> a helio-foxes 2.0.3 server (the UI repo's `main` branch), where the
+> a helio-foxes 2.0.3 or later server (the UI repo's `main` branch), where the
 > default `foxes` model is the Uncertainty checkpoint.
 
 Jupyter notebooks that teach FOXES by calling its MCP tools directly
@@ -63,16 +63,16 @@ Then set `FOXES_JSOC_EMAIL` to an email address registered with JSOC
 workshop flares are already cached and don't need it, but any other
 timestamp downloads fresh images from JSOC and fails without it.
 
-**Optional, for Part 4 only:** add an API key to the same file:
-`GEMINI_API_KEY=...` (free, instant signup at
-[aistudio.google.com](https://aistudio.google.com), click "Get API
-key") or `ANTHROPIC_API_KEY=...` (from
-[console.anthropic.com](https://console.anthropic.com)). Either one
-works; `foxes_agent.ask()` auto-detects which you set (Gemini wins if
-you set both; pass `provider="claude"` to `ask()` to force Claude
-instead). Questions are billed by
-whichever provider you use. Without either key, Parts 0 to 3 and
-Part 5 still work.
+**Part 4 only:** you need an API key for Gemini (free, instant signup
+at [aistudio.google.com](https://aistudio.google.com), click "Get API
+key") or Claude (from
+[console.anthropic.com](https://console.anthropic.com)). Notebook 4
+asks which provider you want and for the key, hidden as you type, so
+you don't have to put it in a file. To avoid typing it each time, you
+can add `GEMINI_API_KEY=...` or `ANTHROPIC_API_KEY=...` to `.env` and
+just press Enter when the notebook asks. Questions are billed by
+whichever provider you use. Without a key, Parts 0 to 3 and Part 5
+still work.
 
 ### 3. Start the two servers
 
@@ -135,6 +135,13 @@ Without it, skip those sections: nothing else depends on them.
   the server after the notebook gives up.
 - **`query_predictions` returns at most 1000 rows per call.** Use the
   `cached_predictions` helper, which pages through all of them.
+- **You can also ask Claude Code.** Type `claude` in a terminal inside
+  this repository and it connects to the FOXES MCP server through the
+  repo's `.mcp.json`; type `/mcp` to check that `foxes` is connected.
+  It can't show images in the terminal, so it saves them to
+  `tutorials/foxes_images/` (see `CLAUDE.md` at the repo root), where
+  you can open them from Jupyter's file browser. Notebook 4 explains
+  how to compare its answers with the notebook's.
 
 ## Troubleshooting
 
@@ -174,13 +181,27 @@ before starting it. Otherwise the image links point at `localhost`,
 which means each participant's own laptop. The server has no
 authentication, so only run it on a trusted network.
 
-**What to expect from the data** (checked 2026-10-30 against the
-current cache):
+**One VM per participant:** the notebooks and Claude Code run on the VM
+itself, so leave `FOXES_WEB_BASE_URL` unset and instead add
+`FOXES_PUBLIC_BASE_URL=http://<VM address>:8000` to each VM's
+`foxes-reflex/.env` (in the UI repo), then restart the MCP server.
+Image tools then also return a link participants can click on their
+laptops, and port 8000 must be open to them (the dashboard needs it
+anyway). Without it, everything still works; participants open the
+images Claude Code saves in `tutorials/foxes_images/` instead.
 
-- X3.9 flare at 2024-05-10T06:54: FOXES predicts X2.2, a bit over half
-  the GOES value. About 99% of the flux falls inside region boxes,
-  most of it in the AR13664/AR13668 box.
-- Median ratio of FOXES to GOES across about 31,600 cached predictions:
-  B 1.00, C 0.98, M 1.10, X 0.99 (only 19 X flares).
-- Share of flux inside any region box: 82 to 97% for the three big
-  workshop flares, 18% for the C8.1 flare.
+**What to expect from the data** (checked 2026-11-14 against
+`workshop.db`, helio-foxes 2.0.4):
+
+- X3.9 flare at 2024-05-10T06:54: FOXES predicts X3.4 (ratio 0.89).
+  Nearly all the flux (99.9%) falls inside region boxes, 99.2% of it
+  in the AR13664/AR13668 box.
+- Notebook 3, Part A: the saved summary table is a record of the
+  original deterministic model over about 31,700 predictions, with
+  median FOXES-to-GOES ratios B 1.00, C 0.98, M 1.10, X 0.91 (29
+  X-class times). Rerunning it against `workshop.db` (the Uncertainty
+  model, 347 predictions with a GOES measurement) gives B 0.89, C 1.07,
+  M 0.89, X 0.50 (18 X-class times). FOXES underpredicts the biggest
+  flares: the X8.8 flare at 2024-10-03 comes out as X4.3.
+- Share of flux inside any region box: 95 to 100% for the three big
+  workshop flares, 21% for the C8.1 flare.

@@ -61,11 +61,12 @@ FOXES MCP tools directly; these prompts are for getting unstuck,
 building intuition, or going one level deeper on what a notebook just
 showed). Without any extra setup, the assistant answers from the
 notebook's own text and whatever it can read in the repo. If it also
-has the FOXES MCP server connected as a tool (not yet set up in this
-repo as of this writing; see `docs/manual-mcp-testing.md §1` for the
-manual Claude Desktop config, or ask about adding a project-level
-`.mcp.json` for Claude Code), it can check these against live data
-instead.
+has the FOXES MCP server connected as a tool, it can check these
+against live data instead. Claude Code connects automatically when you
+start it inside this repository (its `.mcp.json` points at the server on
+port 8123), and it saves any images it fetches to
+`tutorials/foxes_images/`. For other apps, see section 7.2 of
+`FOXES_Workshop.ipynb`.
 
 Each module's prompts below are taken directly from that notebook's own
 "Try it" / "Check yourself" / "Troubleshooting" / "your turn" sections,
@@ -183,9 +184,10 @@ the notebook's real 32,163-row accuracy table:
 4. *"On the C8.1 day, most flux is outside every region box. What could
    that flux be?"*
 
-   Answer: the real number is **21.9%** of total flux falls inside any
-   tracked region box on that C8.1 day (vs. 99.5% for X3.9, 91.7% for
-   X8.8, 96.1% for M1.8); what the remaining ~78% represents is the
+   Answer: the real number is **21.4%** of total flux falls inside any
+   tracked region box on that C8.1 day (vs. 99.9% for X3.9, 100.0% for
+   X8.8, 95.5% for M1.8; checked 2026-11-14 against `workshop.db`);
+   what the remaining ~79% represents is the
    open discussion question, not something the notebook answers
    directly.
 
@@ -195,7 +197,10 @@ The notebook has actually been run end to end, so most prompts below
 have a real response attached: what tools the agent called, the key
 numbers it came back with, and the token cost. These are Gemini's real
 answers, not a preview of what should happen; a Claude run could
-differ.
+differ. They were recorded on 2026-10-30, before helio-foxes 2.0.3's
+retrained default model, so today's numbers differ: the X3.9 flare,
+for example, now comes out as X3.4 rather than X2.2, and the `complex`
+model mentioned below is no longer offered.
 
 The "Some ideas" prompts from Step 3 are meant to be typed straight
 into `ask()`, not asked of a separate assistant:
