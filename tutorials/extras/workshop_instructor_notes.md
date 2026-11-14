@@ -160,6 +160,11 @@ participants' own AI apps (Claude Code, Claude Desktop, Cursor, VS Code,
 Antigravity). The CORE and UI environments stay separate: the notebook kernel
 only needs the client packages listed below.
 
+**Workshop VMs:** each participant gets a VM with both repositories,
+`workshop.db`, the MCP server and the dashboard already set up, and opens it in
+their browser at the assigned IP. They don't clone or install anything. The steps
+above are for building the VM image, plus `FOXES_PUBLIC_BASE_URL` (see below).
+
 Before the session:
 
 - Host `workshop.db` (about 1 GB) and put its link in section 6.0, step 2. It
