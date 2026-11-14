@@ -10,7 +10,9 @@ jupyter lab
 
 Open `tutorials/FOXES_Workshop.ipynb` and select the "Python (helio-foxes-dev)" kernel. In VS Code, open the notebook directly and select the same kernel.
 
-Sections 6–8 also need the FOXES MCP server and dashboard running on your machine, from the [2026-HL-FOXES-UI](https://github.com/FrontierDevelopmentLab/2026-HL-FOXES-UI) repository: see section 6.0 of the notebook, and section 7.2 to connect them to your own AI app.
+Sections 6–8 also need the FOXES MCP server and dashboard running on your machine, from the [2026-HL-FOXES-UI](https://github.com/FrontierDevelopmentLab/2026-HL-FOXES-UI) repository: see section 6.0 of the notebook, and section 7.2 to connect them to your own AI app. On a workshop VM, both are already set up and running: open the VM's address in your browser and start from the notebook.
+
+Claude Code started in this repository (type `claude` in a terminal here) connects to the MCP server through the committed `.mcp.json`, and saves any FOXES images it fetches to `tutorials/foxes_images/` so you can open them from Jupyter's file browser (see `CLAUDE.md`).
 
 The notebook covers the v2 package API first, then MCP tool discovery, AI agents, the UI, and science discussion. It uses the current uncertainty model and a legacy deterministic comparison from `model_assets/`. Package and MCP/UI integration is in progress, so their outputs can differ.
 

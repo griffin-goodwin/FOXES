@@ -160,11 +160,17 @@ participants' own AI apps (Claude Code, Claude Desktop, Cursor, VS Code,
 Antigravity). The CORE and UI environments stay separate: the notebook kernel
 only needs the client packages listed below.
 
+**Workshop VMs:** each participant gets a VM with both repositories,
+`workshop.db`, the MCP server and the dashboard already set up, and opens it in
+their browser at the assigned IP. They don't clone or install anything. The steps
+above are for building the VM image, plus `FOXES_PUBLIC_BASE_URL` (see below).
+
 Before the session:
 
 - Host `workshop.db` (about 1 GB) and put its link in section 6.0, step 2. It
   holds every timestamp the notebook and its supporting tutorials use, computed
-  with helio-foxes 2.0.3 and its retrained `uncertainty` checkpoint, plus the dashboard
+  with helio-foxes 2.0.3 and its retrained `uncertainty` checkpoint (still valid with
+  2.0.4, which keeps the same weights, so no rebuild is needed), plus the dashboard
   demo's 2023-08-01 to 2023-08-02 range at 15-minute cadence.
 - The server now reads `FOXES_NETWORK_TIMEOUT_SECONDS` from `.env` and
   defaults to 180 seconds, enough for JSOC's slowest range queries, so it no
@@ -240,7 +246,10 @@ export FOXES_TUTORIAL_WEB_URL=http://<server-host>:3000
 ```
 
 For MCP image links, the server's `FOXES_WEB_BASE_URL` must point to its reachable
-dashboard backend (normally port 8000). The browser frontend normally uses port
+dashboard backend (normally port 8000). On per-participant VMs, leave it unset and
+set `FOXES_PUBLIC_BASE_URL=http://<VM address>:8000` in the UI repo's
+`foxes-reflex/.env` instead: links then work on participants' laptops while the
+notebooks keep fetching through `localhost`. The browser frontend normally uses port
 3000. Section 8 retains every nonempty cell from the original website notebook,
 including its full panel guide and nine embedded screenshots. `RUN_UI_DEMO=True`
 runs the original connection check, adapted to `FOXES_TUTORIAL_WEB_URL`. Its
@@ -318,7 +327,7 @@ outputs were cleared so they cannot be mistaken for the current checkpoint.
 
 The original MCP tool-listing, agent, and website chapters retain their server
 outputs. Optional package comparisons use the current uncertainty model and the
-legacy deterministic model; on a helio-foxes 2.0.3 MCP server these are `foxes` and
+legacy deterministic model; on a helio-foxes 2.0.3 or later MCP server these are `foxes` and
 `inverted-attention-mask`. Live downloads, FITS inputs, providers, and the website need
 rehearsal on the actual deployment. Execution checks do not establish scientific
 prediction quality or uncertainty calibration.
