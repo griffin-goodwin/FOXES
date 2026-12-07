@@ -49,18 +49,18 @@ model_type: auto
 legacy_model: false
 legacy_cutoff: "2016-11-19"
 
-output_path: "./foxes_outputs/inference/predictions.csv"
+output_path: "./model_assets/results/inference/predictions.csv"
 
 # Per-sample attention weights (64x64 CSV per timestamp). Set model_params.no_weights: true to skip.
-weight_path: "./foxes_outputs/inference_patch/weights/"
+weight_path: "./model_assets/results/inference_patch/weights/"
 
 # Per-patch flux contribution maps (64x64 CSV per timestamp) — saved automatically
 # during inference whenever flux_path is set and model_params.no_flux is false (default).
-flux_path:   "./foxes_outputs/inference_patch/flux/"
+flux_path:   "./model_assets/results/inference_patch/flux/"
 
 # The uncertainty model saves one per-patch standard-deviation NPY. Global
 # 68%/95% intervals always go in the predictions CSV.
-patch_uncertainty_path: "./foxes_outputs/inference_patch/patch_uncertainty/"
+patch_uncertainty_path: "./model_assets/results/inference_patch/patch_uncertainty/"
 
 model_params:
   input_size: 512

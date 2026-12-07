@@ -110,6 +110,10 @@ def test_bundled_configs_share_data_and_output_locations(tmp_path, monkeypatch):
     assert inference['data']['sxr_dir'] == str(Path(download['sxr_dir']) / 'test')
     assert inference['data']['checkpoint_path'] == str(root / 'model_assets/UncertaintyModel.ckpt')
     assert evaluation['model_predictions']['main_model_csv'] == inference['output_path']
+    patch_dir = Path(evaluation['plotting']['inference_patch_dir'])
+    assert Path(inference['weight_path']).parent == patch_dir
+    assert Path(inference['flux_path']).parent == patch_dir
+    assert Path(inference['patch_uncertainty_path']).parent == patch_dir
 
 
 @pytest.mark.parametrize('contents, message', [

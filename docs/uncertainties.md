@@ -238,7 +238,7 @@ normalized Gaussian space defined above. The API reuses
 `forecasting.inference.uncertainty_from_prediction` to form
 $\hat{y}\pm z\sqrt{v}$ in that space, then inverse-transform each endpoint
 to W/m². The standard deviation $\sqrt{v}$ is in normalized log space;
-it must not be added to or subtracted from the raw flux. 
+it must not be added to or subtracted from the raw flux.
 
 The bounds are asymmetric around `total_flux`; a displayed
 `total_flux ± sqrt(S²)` label reports the median and raw standard deviation,

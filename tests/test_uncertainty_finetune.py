@@ -98,11 +98,11 @@ def test_logit_head_keeps_released_state_dict_layout():
     assert build('logit').model.patch_uncertainty_head[0].in_features == 1
 
 
-def test_bundled_config_defaults_to_released_head_without_finetuning():
+def test_bundled_config_defaults_to_context_head_without_finetuning():
     config = load_training_config(
         Path(__file__).resolve().parents[1] / 'training/train_coupled_gaussian.yaml'
     )
-    assert config['uncertainty']['uncertainty_input'] == 'logit'
+    assert config['uncertainty']['uncertainty_input'] == 'context'
     assert resolve_finetune_config(config, 'coupled_uncertainty') == (
         None, False, False, None,
     )
