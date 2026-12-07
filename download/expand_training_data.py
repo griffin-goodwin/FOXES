@@ -30,6 +30,8 @@ import yaml
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from data._timestamps import timestamp_filename
+
 WAVELENGTHS = [94, 131, 171, 193, 211, 304, 335]
 HEK_COLUMNS = {"event_starttime": "start_time", "event_peaktime": "peak_time",
                "event_endtime": "end_time", "fl_goescls": "goes_class"}
@@ -166,7 +168,7 @@ def download(config, limit=None):
     """Fetch, process, and save every planned pair that isn't saved yet. Returns the failure count."""
     from tqdm import tqdm
     from data.convert_aia import AIAStackDataset
-    from download.download_sdo import SDODownloader
+    from download.download_sdo import SDODownloader, aia_fits_filename
     from itipy.data.editor import get_auto_calibration_table
 
     if not config.get("jsoc_emails"):
@@ -174,8 +176,11 @@ def download(config, limit=None):
     root = Path(config["output_dir"])
     plan = pd.read_csv(root / "samples.csv")
     aia_dir, sxr_dir = root / "AIA_processed" / "train", root / "SXR_processed" / "train"
-    todo = [row for row in plan.itertuples()
-            if not ((aia_dir / f"{row.timestamp}.npy").exists() and (sxr_dir / f"{row.timestamp}.npy").exists())]
+    todo = []
+    for row in plan.itertuples():
+        filename = timestamp_filename(row.timestamp, ".npy")
+        if not ((aia_dir / filename).exists() and (sxr_dir / filename).exists()):
+            todo.append((row, filename))
     print(f"{len(plan) - len(todo)} of {len(plan)} planned pairs already saved")
     todo = todo[:limit]
     if not todo:
@@ -199,17 +204,19 @@ def download(config, limit=None):
                                           wavelengths=WAVELENGTHS, n_workers=config["wavelength_workers"],
                                           tolerance=config["aia_tolerance_seconds"])
 
-    def fetch(row):
-        fits_files = [worker.dir / str(wl) / f"{row.timestamp}.fits" for wl in WAVELENGTHS]
+    def fetch(row, filename):
+        timestamp = pd.Timestamp(row.timestamp).to_pydatetime()
+        fits_name = aia_fits_filename(timestamp)
+        fits_files = [worker.dir / str(wl) / fits_name for wl in WAVELENGTHS]
         try:
-            worker.downloader.downloadDate(pd.Timestamp(row.timestamp).to_pydatetime())
+            worker.downloader.downloadDate(timestamp)
             missing = [wl for wl, path in zip(WAVELENGTHS, fits_files) if not path.exists()]
             if missing:
                 raise FileNotFoundError(f"no AIA frame within {config['aia_tolerance_seconds']} s for {missing}")
             stack = AIAStackDataset(data=[[str(path)] for path in fits_files], wavelengths=WAVELENGTHS,
                                     resolution=config["resolution"], ext=".fits", allow_errors=False)[0]
-            save_npy(aia_dir / f"{row.timestamp}.npy", np.asarray(stack, dtype=np.float32))
-            save_npy(sxr_dir / f"{row.timestamp}.npy", np.array([row.xrsb_flux], dtype=np.float32))
+            save_npy(aia_dir / filename, np.asarray(stack, dtype=np.float32))
+            save_npy(sxr_dir / filename, np.array([row.xrsb_flux], dtype=np.float32))
         finally:
             for path in fits_files:
                 path.unlink(missing_ok=True)
@@ -217,7 +224,7 @@ def download(config, limit=None):
     failures = []
     pool = ThreadPoolExecutor(config["parallel_timestamps"], initializer=start_worker)
     try:
-        futures = {pool.submit(fetch, row): row.timestamp for row in todo}
+        futures = {pool.submit(fetch, row, filename): row.timestamp for row, filename in todo}
         for future in tqdm(as_completed(futures), total=len(futures), desc="AIA/GOES pairs"):
             if future.exception() is not None:
                 failures.append({"timestamp": futures[future], "error": repr(future.exception())})
