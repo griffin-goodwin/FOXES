@@ -1573,7 +1573,7 @@ class AIAProcessor:
         ValueError
             If processing returns the wrong shape or non-finite values.
         """
-        from download.download_sdo import SDODownloader
+        from download.download_sdo import SDODownloader, aia_fits_filename
 
         time = _utc_datetime(time).replace(tzinfo=None)
 
@@ -1586,8 +1586,9 @@ class AIAProcessor:
             )
             downloader.downloadDate(time)
             stamp = time.isoformat("T", timespec="seconds")
+            filename = aia_fits_filename(time)
             paths = [
-                Path(temporary_path) / str(w) / f"{stamp}.fits"
+                Path(temporary_path) / str(w) / filename
                 for w in self.WAVELENGTHS
             ]
             missing = [w for w, path in zip(self.WAVELENGTHS, paths)
@@ -1947,6 +1948,7 @@ class SXRProcessor:
         try:
             from sunpy.net import Fido
             from sunpy.timeseries import TimeSeries
+            from ._download import ManagedDownloader
 
             window = timedelta(seconds=self.tolerance)
             query = [
@@ -1960,7 +1962,10 @@ class SXRProcessor:
                 return None
             candidates = []
             with TemporaryDirectory(prefix="foxes-sxr-") as directory:
-                paths = Fido.fetch(response, path=str(Path(directory) / "{file}"), progress=False)
+                paths = Fido.fetch(
+                    response, path=str(Path(directory) / "{file}"), progress=False,
+                    downloader=ManagedDownloader(progress=False),
+                )
                 if paths.errors:
                     logger.warning("Some GOES XRS downloads failed: %s", paths.errors)
                 for path in paths:
