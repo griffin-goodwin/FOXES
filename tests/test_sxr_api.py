@@ -47,9 +47,13 @@ def mock_download(monkeypatch, records, *, errors=(), fail_fetch=False):
         searches.append(query)
         return response
 
-    def fetch(found, *, path, progress, downloader=None):
+    def fetch(found, *, path, progress, downloader):
+        from helio_foxes._download import ManagedDownloader
+
         assert found is response
         assert progress is False
+        assert isinstance(downloader, ManagedDownloader)
+        assert downloader.config.progress is False
         directory = Path(path).parent
         staged.append(directory)
         if fail_fetch:

@@ -129,3 +129,102 @@ def test_stacker_uses_packaged_table_offline(offline_home, monkeypatch):
         np.testing.assert_allclose(corrected[-1], 50.0 / expected.iloc[-1][f"{wavelength:04}"])
     assert len(corrected) == 7
     assert not (offline_home / ".iti").exists()
+
+
+# Degradation experiments: extend the table past its last row.
+
+def _decaying_table(rates, *, start="2016-01-06", end="2020-01-01"):
+    """Weekly table where each channel follows 0.5 * exp(rate * years-before-end)."""
+    dates = pd.date_range(start, end, freq="7D")
+    years = (dates - dates[-1]).total_seconds().to_numpy() / (365.25 * 86400)
+    table = pd.DataFrame({ch: 0.5 * np.exp(rate * years) for ch, rate in zip(aia_calibration._CHANNELS, rates)})
+    table.insert(0, "DATE", dates)
+    return table
+
+
+def test_fit_recovers_each_channel_rate():
+    rates = [-0.1, -0.05, 0.0, -0.2, -0.01, -0.3, 0.04]
+    fitted = aia_calibration.fit_degradation_rates(_decaying_table(rates), fit_years=2)
+    np.testing.assert_allclose(fitted[aia_calibration._CHANNELS], rates, atol=1e-12)
+
+
+def test_extrapolation_continues_trends_and_keeps_original_rows(tmp_path):
+    rates = [-0.1, -0.05, 0.0, -0.2, -0.01, -0.3, -0.02]
+    table = _decaying_table(rates)
+    extended = aia_calibration.extrapolate_calibration_table(table, until="2022-01-01", fit_years=2)
+
+    pd.testing.assert_frame_equal(extended.iloc[:len(table)], table)
+    new = extended.iloc[len(table):]
+    assert (new["DATE"].diff().dropna() == pd.Timedelta("7D")).all()
+    assert new["DATE"].iloc[0] == table["DATE"].iloc[-1] + pd.Timedelta("7D")
+    assert pd.Timestamp("2022-01-01") <= new["DATE"].iloc[-1] < pd.Timestamp("2022-01-08")
+    years = (new["DATE"] - table["DATE"].iloc[-1]).dt.total_seconds().to_numpy() / (365.25 * 86400)
+    for ch, rate in zip(aia_calibration._CHANNELS, rates):
+        np.testing.assert_allclose(new[ch], 0.5 * np.exp(rate * years), rtol=1e-9)
+    # The result is a valid ITI table that survives a CSV round trip.
+    extended.to_csv(tmp_path / "extended.csv")
+    pd.testing.assert_frame_equal(aia_calibration._read_table(tmp_path / "extended.csv"), extended,
+                                  check_dtype=False, check_index_type=False)
+
+
+def test_rising_channels_are_held_unless_recovery_is_allowed():
+    rates = [0.05, -0.05, 0.0, -0.1, 0.0, 0.0, 0.0]
+    table = _decaying_table(rates)
+    held = aia_calibration.extrapolate_calibration_table(table, until="2021-01-01")
+    np.testing.assert_allclose(held["0094"].iloc[len(table):], table["0094"].iloc[-1])
+    assert (held["0131"].iloc[len(table):] < table["0131"].iloc[-1]).all()
+
+    rising = aia_calibration.extrapolate_calibration_table(table, until="2021-01-01", allow_recovery=True)
+    assert (rising["0094"].iloc[len(table):] > table["0094"].iloc[-1]).all()
+
+
+def test_rate_scale_scales_the_extrapolated_degradation():
+    table = _decaying_table([-0.1] * 7)
+    single = aia_calibration.extrapolate_calibration_table(table, until="2021-01-01")
+    double = aia_calibration.extrapolate_calibration_table(table, until="2021-01-01", rate_scale=2)
+    flat = aia_calibration.extrapolate_calibration_table(table, until="2021-01-01", rate_scale=0)
+    n = len(table)
+    np.testing.assert_allclose(np.log(double["0094"].iloc[n:] / 0.5), 2 * np.log(single["0094"].iloc[n:] / 0.5))
+    np.testing.assert_allclose(flat[aia_calibration._CHANNELS].iloc[n:], 0.5)
+
+
+def test_until_before_table_end_leaves_table_unchanged():
+    table = _decaying_table([-0.1] * 7)
+    pd.testing.assert_frame_equal(
+        aia_calibration.extrapolate_calibration_table(table, until="2019-01-01"), table)
+
+
+def test_packaged_extension_covers_2026(offline_home):
+    table = aia_calibration.get_auto_calibration_table()
+    extended = aia_calibration.extrapolate_calibration_table(table)
+    assert extended["DATE"].iloc[-1] >= pd.Timestamp("2026-12-31")
+    # Default settings only ever add degradation correction.
+    assert (extended[aia_calibration._CHANNELS].iloc[len(table):] <= table[aia_calibration._CHANNELS].iloc[-1]).all().all()
+
+
+def test_use_calibration_table_applies_inside_block_and_restores(offline_home, monkeypatch):
+    wavelengths = [94, 131, 171, 193, 211, 304, 335]
+    packaged = aia_calibration.get_auto_calibration_table()
+    extended = aia_calibration.extrapolate_calibration_table(packaged)
+    monkeypatch.setattr(iti_editor, "Map", lambda data, meta: SimpleNamespace(data=data, meta=meta))
+
+    def prep_editors():
+        stack = AIAStackDataset(data=[[] for _ in wavelengths], wavelengths=wavelengths, resolution=8)
+        return [next(e for e in ds.editors if isinstance(e, iti_editor.AIAPrepEditor)) for ds in stack.data_sets]
+
+    when = pd.Timestamp("2024-10-03T12:00")
+    row = extended.loc[(extended["DATE"] - when).abs().idxmin()]
+    with aia_calibration.use_calibration_table(extended):
+        for prep, wavelength in zip(prep_editors(), wavelengths):
+            pd.testing.assert_frame_equal(prep.table, extended)
+            s_map = SimpleNamespace(data=np.full((2, 2), 100.0), date=SimpleNamespace(datetime=when.to_pydatetime()),
+                                    meta={"wavelnth": wavelength, "exptime": 2.0})
+            np.testing.assert_allclose(prep.call(s_map).data, 50.0 / row[f"{wavelength:04}"])
+
+    for prep in prep_editors():
+        pd.testing.assert_frame_equal(prep.table, packaged)
+
+    with pytest.raises(RuntimeError), aia_calibration.use_calibration_table(extended):
+        raise RuntimeError("fetch failed")
+    pd.testing.assert_frame_equal(prep_editors()[0].table, packaged)
+    assert not (offline_home / ".iti").exists()
