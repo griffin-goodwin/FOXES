@@ -15,7 +15,8 @@ The original method and its evaluation are described in
 [Goodwin et al. (2026), *ApJ* 1003, 48](https://doi.org/10.3847/1538-4357/ae5e4a).
 
 If you're new here, [Getting Started](python_api.md) walks you through
-installing the package and making your first prediction. After that,
+installing the package and making your first prediction, and the
+[Gallery](gallery.md) shows the plots it can make. After that,
 [Models and Checkpoints](models.md) covers the available weights and
 [Results](results.md) shows how the current model performs on the held-out
 test set.
@@ -27,11 +28,14 @@ see [Command-Line Workflows](workflows.md).
 :caption: Documentation
 
 python_api
+gallery
 models
 results
 uncertainties
 workflows
+mcp
 api_reference
+changelog
 citation
 ```
 

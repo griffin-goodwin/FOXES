@@ -50,13 +50,12 @@ def test_aia_processor_uses_temporary_files_and_returns_stack(monkeypatch):
 
     monkeypatch.setattr(download_sdo, "SDODownloader", Downloader)
     monkeypatch.setitem(sys.modules, "data.convert_aia", types.SimpleNamespace(AIAStackDataset=Stacker))
-    stack = helio_foxes.AIAProcessor(resolution=2).fetch("2023-08-01T00:00:00Z")
+    stack = helio_foxes.AIAProcessor(resolution=2, email="test@example.com").fetch("2023-08-01T00:00:00Z")
     assert stack.shape == (7, 2, 2)
     assert stack.dtype == np.float32
     assert not __import__("os").path.exists(staged[0])
-    observation = helio_foxes.ObservationFetcher(resolution=2, include_harps=False, include_sxr=False).fetch(
-        "2023-07-31T20:00:00-04:00"
-    )
+    observation = helio_foxes.ObservationFetcher(resolution=2, include_harps=False, include_sxr=False,
+                                                 email="test@example.com").fetch("2023-07-31T20:00:00-04:00")
     assert isinstance(observation, helio_foxes.Observation)
     assert observation.aia_data.shape == (7, 2, 2)
     assert observation.metadata.timestamp == datetime(2023, 8, 1, tzinfo=timezone.utc)
@@ -80,7 +79,7 @@ def test_aia_processor_rejects_partial_download_and_cleans_up(monkeypatch):
     monkeypatch.setattr(download_sdo, "SDODownloader", Downloader)
     monkeypatch.setitem(sys.modules, "data.convert_aia", types.SimpleNamespace(AIAStackDataset=object))
     with pytest.raises(FileNotFoundError, match="wavelengths"):
-        helio_foxes.AIAProcessor(resolution=2).fetch("2023-08-01T00:00:00")
+        helio_foxes.AIAProcessor(resolution=2, email="test@example.com").fetch("2023-08-01T00:00:00")
     assert not __import__("os").path.exists(staged[0])
 
 
@@ -120,9 +119,10 @@ def test_predict_matches_model_outputs(model_class, uncertainty_input, monkeypat
     result = predictor.predict(observation)
     assert set(vars(result)) == {
         "metadata", "total_flux", "flux_map", "prediction_intervals", "flux_std_map",
-        "harp_contributions", "ground_truth", "legacy_correction_enabled", "flux_scale_factor",
+        "harp_contributions", "ground_truth", "legacy_correction_enabled", "flux_scale_factor", "aia_data",
     }
     assert result.metadata is metadata
+    assert result.aia_data is image  # Kept for plot_flux_map(aia_wavelength=...), not copied.
     assert result.ground_truth == 1e-6
     assert isinstance(result.ground_truth, float)
     assert not hasattr(result, "observed_flux")
@@ -167,17 +167,18 @@ def test_predict_matches_model_outputs(model_class, uncertainty_input, monkeypat
     )
     ax = result.plot_flux_map(min_harp_flux=0)
     assert ax.images[0].origin == "lower"
-    predicted_title = f"FOXES Prediction: {result.total_flux:.2e}"
+    predicted = f"{result.total_flux:.2e}"
     if result.flux_std_map is not None:
-        full_disk_uncertainty = np.sqrt(np.sum(np.square(result.flux_std_map)))
-        predicted_title += f" ± {full_disk_uncertainty:.2e}"
-    assert f"{predicted_title} W/m²" in ax.get_title()
-    assert "Observed SXR-B: 1.00e-06 W/m²" in ax.get_title()
-    assert len(ax.patches) == 1
-    expected_label = f'#1234\n{result.harp_contributions[0]["total_flux"]:.2e}'
-    if result.flux_std_map is not None:
-        expected_label += f'\n± {result.harp_contributions[0]["flux_std"]:.2e}'
-    assert ax.texts[0].get_text() == expected_label
+        predicted += f" ± {np.sqrt(np.sum(np.square(result.flux_std_map))):.1e}"
+    # The integrated prediction first, then the GOES ground truth, each with its class.
+    assert ax.get_title().split("\n") == [
+        f"Integrated FOXES Prediction: {helio_foxes.api._goes_class(result.total_flux)} ({predicted} W/m²)",
+        "GOES XRS-B: C1.0 (1.00e-06 W/m²)"]
+    assert len(ax.patches) == 1 and ax.texts[0].get_text() == "1"
+    header, row = _table_rows(ax)
+    assert row[header.index("HARP (NOAA AR)")] == "1234"
+    assert row[header.index("Flux (W/m²)")] == f'{result.harp_contributions[0]["total_flux"]:.2e}'
+    assert ("± std" in header) is (result.flux_std_map is not None)
     plt.close(ax.figure)
 
     wrapped = predictor.predict(helio_foxes.Observation.from_array(image, timestamp="2023-08-01"))
@@ -227,7 +228,8 @@ def test_plot_flux_map_harp_toggle_draws_boxes_and_patch_sums():
     )
     assert len(ax.patches) == 1
     assert np.allclose(ax.patches[0].get_bbox().bounds, (-0.5, 0.5, 1, 1))
-    assert ax.texts[0].get_text() == "#1234\n3.00e-09"
+    assert ax.texts[0].get_text() == "1"
+    assert _table_rows(ax)[1][1:3] == ["1234", "3.00e-09"]
     plt.close(ax.figure)
 
     ax = _prediction(flux_map).plot_flux_map()
@@ -411,17 +413,23 @@ def test_harp_labels_include_sorted_fluxes_and_match_fixed_rank_colors():
         {"HARPNUM": 3003, "top_pct": 0, "left_pct": 0, "width_pct": 50, "height_pct": 50},
     ]
     ax = _prediction(flux_map).plot_flux_map(show_harp_boxes=True, harp_regions=regions, min_harp_flux=0)
-    assert [text.get_text() for text in ax.texts] == ["#2002\n4.00e-09", "#3003\n3.00e-09", "#1001\n1.00e-09"]
-    assert not any(panel.tables for panel in ax.figure.axes)
-    for index, color in enumerate(("#56B4E9", "#E69F00", "#009E73")):
-        assert np.allclose(ax.patches[index].get_edgecolor(), to_rgba(color))
-        assert np.allclose(to_rgba(ax.texts[index].get_color()), to_rgba(color))
+    assert [text.get_text() for text in ax.texts] == ["1", "2", "3"]
+    assert [row[1:3] for row in _table_rows(ax)[1:]] == [["2002", "4.00e-09"], ["3003", "3.00e-09"],
+                                                          ["1001", "1.00e-09"]]
+    from helio_foxes._plotting.style import HARP_COLORS, on_image
+
+    swatches = next(panel.tables[0] for panel in ax.figure.axes if panel.tables).get_celld()
+    for index, color in enumerate(HARP_COLORS[:3]):
+        # Boxes and numbers in a lighter shade of the rank color; the table swatch in the color itself.
+        assert np.allclose(ax.patches[index].get_edgecolor(), to_rgba(on_image(color)))
+        assert np.allclose(to_rgba(ax.texts[index].get_color()), to_rgba(on_image(color)))
+        assert np.allclose(swatches[(index + 1, 0)].get_facecolor(), to_rgba(color))
     plt.close(ax.figure)
 
     # Removing the weakest HARP does not change the colors of ranks 1 and 2.
     ax = _prediction(flux_map).plot_flux_map(show_harp_boxes=True, harp_regions=regions[1:], min_harp_flux=0)
-    assert np.allclose(ax.patches[0].get_edgecolor(), to_rgba("#56B4E9"))
-    assert np.allclose(ax.patches[1].get_edgecolor(), to_rgba("#E69F00"))
+    assert np.allclose(ax.patches[0].get_edgecolor(), to_rgba(on_image(HARP_COLORS[0])))
+    assert np.allclose(ax.patches[1].get_edgecolor(), to_rgba(on_image(HARP_COLORS[1])))
     plt.close(ax.figure)
 
 
@@ -440,8 +448,56 @@ def test_harp_labels_use_caller_supplied_axes():
     plt.close(ax.figure)
 
 
+def _with_aia(flux_map, stack=None):
+    """A bare prediction that kept a seven-channel AIA stack, as FOXESModel.predict does."""
+    from dataclasses import replace
+
+    stack = np.ones((7, 16, 16)) if stack is None else stack
+    return replace(_prediction(flux_map), aia_data=stack)
+
+
+def test_plot_flux_map_draws_the_flux_over_an_aia_channel():
+    flux_map = np.full((4, 4), 1e-9)
+    flux_map[1, 2] = 1e-6
+    stack = np.arange(7 * 16 * 16, dtype=float).reshape(7, 16, 16)
+    regions = [{"HARPNUM": 1, "top_pct": 0, "left_pct": 0, "width_pct": 50, "height_pct": 50}]
+    prediction = _with_aia(flux_map, stack)
+    ax = prediction.plot_flux_map(aia_wavelength=171, harp_regions=regions, min_harp_flux=0)
+    aia_image, flux_image = ax.images
+    np.testing.assert_array_equal(aia_image.get_array(), stack[2])  # 171 Å is FOXES's third channel.
+    assert aia_image.get_cmap().name == "gray"
+    assert tuple(flux_image.get_extent()) == (-0.5, 15.5, -0.5, 15.5)  # The patch grid over the pixels.
+    alpha = flux_image.get_alpha()
+    assert alpha.max() == pytest.approx(0.9) and alpha.min() == 0  # Strongest nearly opaque, faintest clear.
+    assert ax.get_xlabel() == "X (AIA Pixels)" and ax.get_title().startswith("Integrated FOXES Prediction")
+    assert [text.get_text() for text in ax.texts] == ["1"]  # The box number; the channel label isn't text.
+    assert ax.patches[0].get_width() == 8  # Half of the 16-pixel image.
+    assert any(panel.tables for panel in ax.figure.axes)
+    plt.close(ax.figure)
+
+    ax = prediction.plot_flux_map(aia_wavelength=171, flux_opacity=0.5)
+    assert ax.images[1].get_alpha().max() == pytest.approx(0.5)
+    plt.close(ax.figure)
+
+
+@pytest.mark.parametrize("options, match", [
+    ({"aia_wavelength": 170}, "aia_wavelength must be one of"),
+    ({"aia_wavelength": True}, "aia_wavelength must be one of"),
+    ({"flux_opacity": 0.5}, "pass aia_wavelength too"),
+    ({"aia_wavelength": 193, "flux_opacity": 1.5}, "between 0 and 1"),
+])
+def test_plot_flux_map_rejects_bad_underlay_options(options, match):
+    with pytest.raises(ValueError, match=match):
+        _with_aia(np.full((4, 4), 1e-9)).plot_flux_map(**options)
+
+
+def test_plot_flux_map_underlay_needs_the_aia_images():
+    with pytest.raises(ValueError, match="no AIA images"):
+        _prediction(np.full((4, 4), 1e-9)).plot_flux_map(aia_wavelength=193)
+
+
 @pytest.mark.parametrize("supplied_axes", [False, True])
-def test_harp_labels_remain_readable_after_resize_and_dpi_changes(supplied_axes):
+def test_harp_numbers_keep_their_size_and_a_table_only_comes_with_a_made_figure(supplied_axes):
     regions = [
         {"HARPNUM": 12345, "top_pct": 0, "left_pct": 0, "width_pct": 1, "height_pct": 1},
         {"HARPNUM": 23456, "top_pct": 0, "left_pct": 99, "width_pct": 1, "height_pct": 1},
@@ -450,44 +506,15 @@ def test_harp_labels_remain_readable_after_resize_and_dpi_changes(supplied_axes)
     ]
     ax = plt.subplots()[1] if supplied_axes else None
     ax = _prediction(np.ones((32, 32)) * 1e-9).plot_flux_map(
-        ax=ax,
-        show_harp_boxes=True, harp_regions=regions, min_harp_flux=0, harp_label_fontsize=10,
+        ax=ax, show_harp_boxes=True, harp_regions=regions, min_harp_flux=0, harp_label_fontsize=10,
     )
     for size, dpi in [((7, 6), 100), ((4.2, 4.2), 150)]:
         ax.figure.set_size_inches(*size)
         ax.figure.set_dpi(dpi)
         ax.figure.canvas.draw()
-        renderer = ax.figure.canvas.get_renderer()
-        bounds = ax.get_window_extent(renderer)
         assert len(ax.texts) == 4
-        for label in ax.texts:
-            box = label.get_bbox_patch().get_window_extent(renderer)
-            assert box.x0 >= bounds.x0
-            assert box.x1 <= bounds.x1
-            assert box.y0 >= bounds.y0
-            assert box.y1 <= bounds.y1
-            assert label.get_fontsize() == 10
-            assert not label.arrow_patch.get_visible()
-    plt.close(ax.figure)
-
-
-def test_harp_labels_accept_explicit_offsets_for_crowded_regions():
-    regions = [
-        {"HARPNUM": harpnum, "top_pct": 48, "left_pct": left, "width_pct": 1, "height_pct": 1}
-        for harpnum, left in [(12345, 48), (23456, 50), (34567, 52)]
-    ]
-    ax = _prediction(np.ones((64, 64)) * 1e-9).plot_flux_map(
-        show_harp_boxes=True,
-        harp_regions=regions, harp_label_fontsize=12, min_harp_flux=0,
-        harp_label_offsets={12345: (-100, 30), 23456: (0, -70), 34567: (100, 30)},
-    )
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    boxes = [label.get_bbox_patch().get_window_extent(renderer) for label in ax.texts]
-    for index, label in enumerate(ax.texts):
-        assert label.get_fontsize() == 12
-        assert label.arrow_patch.get_visible()
-        assert all(not boxes[index].overlaps(other) for other in boxes[:index])
+        assert all(label.get_fontsize() == 10 for label in ax.texts)
+    assert any(panel.tables for panel in ax.figure.axes) is not supplied_axes
     plt.close(ax.figure)
 
 
@@ -505,7 +532,7 @@ def test_harp_flux_threshold_filters_only_plot(threshold, visible):
     assert len(ax.patches) == visible
     assert len(ax.texts) == visible
     assert len(result.harp_contributions) == 3
-    assert not any(panel.tables for panel in ax.figure.axes)
+    assert any(panel.tables for panel in ax.figure.axes) is (visible > 0)
     plt.close(ax.figure)
 
 
@@ -584,3 +611,11 @@ def test_jsoc_email_defaults_to_environment(monkeypatch):
     assert helio_foxes.ObservationFetcher(email="given@example.com").aia_processor.email == "given@example.com"
     monkeypatch.delenv("JSOC_EMAIL")
     assert helio_foxes.HARPProcessor().email is None
+
+
+def _table_rows(ax):
+    """The region table's text, header row first, without the colour-swatch column."""
+    table = next(panel.tables[0] for panel in ax.figure.axes if panel.tables)
+    cells = table.get_celld()
+    rows, columns = (1 + max(key[i] for key in cells) for i in (0, 1))
+    return [[cells[(row, column)].get_text().get_text() for column in range(1, columns)] for row in range(rows)]

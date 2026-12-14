@@ -193,7 +193,8 @@ class SDODownloader:
                     logging.error('All download attempts failed for %s: %s' % (url, e))
                     raise
 
-            header['DATE_OBS'] = header['DATE__OBS']
+            # FITS keys are at most 8 characters, so JSOC's DATE__OBS is kept as DATE_OBS.
+            header['DATE_OBS'] = header.pop('DATE__OBS')
             header = header_to_fits(MetaDict(header))
 
             with fits.open(tmp_path) as f:

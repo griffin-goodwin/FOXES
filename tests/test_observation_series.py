@@ -25,7 +25,7 @@ def test_timestamp_formats(value):
 
 @pytest.mark.parametrize("value", [
     "01/08/2023", "August 2023", "12:00", "yesterday", "2023-02-30",
-    "2023-08-01 12:00 EST", "", np.datetime64("NaT"), pd.NaT,
+    "2023-08-01 12:00 EST", "", np.datetime64("NaT", "ns"), pd.NaT,
 ])
 def test_bad_timestamp(value):
     with pytest.raises(ValueError, match="timestamp"):
@@ -48,6 +48,26 @@ def test_local_array():
     for bad in [np.zeros((2, 2)), np.full((7, 2, 2), np.nan), np.ones((7, 2, 2), dtype=complex)]:
         with pytest.raises(ValueError, match="channel-first"):
             foxes.Observation.from_array(bad, timestamp="2023-08-01")
+
+
+def test_local_array_always_has_the_foxes_channels():
+    observation = foxes.Observation.from_array(np.ones((7, 2, 2)), timestamp="2023-08-01")
+    assert observation.metadata.wavelengths == foxes.AIAProcessor.WAVELENGTHS
+    with pytest.raises(ValueError, match="needs 7 channels"):
+        foxes.Observation.from_array(np.ones((3, 2, 2)), timestamp="2023-08-01")
+
+
+def test_snapshot_wraps_one_channel():
+    image = np.arange(6).reshape(2, 3)
+    snapshot = foxes.Observation.snapshot(image, timestamp="2023-08-01 00:01", wavelength=171)
+    assert snapshot.metadata.wavelengths == (171,)
+    assert snapshot.aia_data.shape == (1, 2, 3) and snapshot.aia_data.dtype == np.float32
+    np.testing.assert_array_equal(snapshot.aia_data[0], image)
+    with pytest.raises(ValueError, match="wavelength must be one of"):
+        foxes.Observation.snapshot(image, timestamp="2023-08-01", wavelength=1600)
+    for bad in [np.ones((1, 2, 3)), np.full((2, 3), np.nan)]:
+        with pytest.raises(ValueError, match=r"2D \(H, W\)"):
+            foxes.Observation.snapshot(bad, timestamp="2023-08-01")
 
 
 def test_local_fits_preprocessing_preserves_files(monkeypatch, tmp_path):
@@ -143,7 +163,7 @@ def test_bulk_preprocessing_cleanup(monkeypatch):
                 yield stamp, [path]
 
     monkeypatch.setitem(sys.modules, "download.download_sdo", types.SimpleNamespace(SDODownloader=Downloader))
-    processor = foxes.AIAProcessor(resolution=2)
+    processor = foxes.AIAProcessor(resolution=2, email="test@example.com")
     count = []
 
     def process(paths):
@@ -188,8 +208,9 @@ def test_harp_series_gaps_and_model_reuse():
     assert curve.flux_std.isna().all()
     assert str(curve.index.tz) == "UTC"
     ax = series.plot_light_curves(show_full_disk=True)
-    assert len(ax.lines) == 2
-    assert np.isnan(ax.lines[0].get_ydata()[1])
+    lines = {line.get_label(): line for line in ax.lines}
+    assert set(lines) == {"FOXES Full Disk", "HARP 12"}  # No GOES in this series, so no GOES line.
+    assert np.isnan(lines["HARP 12"].get_ydata()[1])
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="unique"):
         foxes.PredictionTimeSeries((series.predictions[0], series.predictions[0]))

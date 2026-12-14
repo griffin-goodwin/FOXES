@@ -1,9 +1,15 @@
 """SunPy downloads with an explicitly owned asyncio loop."""
 
+from __future__ import annotations
+
 import asyncio
 from concurrent.futures import ThreadPoolExecutor
+from typing import TYPE_CHECKING
 
 from sunpy.util.parfive_helpers import Downloader
+
+if TYPE_CHECKING:
+    from parfive import Results
 
 
 class ManagedDownloader(Downloader):
@@ -15,7 +21,7 @@ class ManagedDownloader(Downloader):
     ``asyncio.run`` so its loop is closed in the thread that owns it.
     """
 
-    def download(self):
+    def download(self) -> Results:
         try:
             asyncio.get_running_loop()
         except RuntimeError:
@@ -31,5 +37,5 @@ class ManagedDownloader(Downloader):
         with ThreadPoolExecutor(max_workers=1) as pool:
             return pool.submit(self._download).result()
 
-    def _download(self):
+    def _download(self) -> Results:
         return asyncio.run(self.run_download())

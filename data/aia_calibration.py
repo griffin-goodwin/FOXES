@@ -29,7 +29,7 @@ def _check_table(table):
 
 def _read_table(source):
     """Read ITI's CSV format and reject unusable dates or correction factors."""
-    return _check_table(pd.read_csv(source, parse_dates=["DATE"], index_col=0))
+    return _check_table(pd.read_csv(source, parse_dates=["DATE"], date_format="ISO8601", index_col=0))
 
 
 def get_auto_calibration_table():

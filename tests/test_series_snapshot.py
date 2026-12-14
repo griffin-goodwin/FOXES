@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 import helio_foxes as foxes
+from helio_foxes._plotting.style import on_image
 
 
 class SnapshotModel:
@@ -68,7 +69,7 @@ def test_target_ties_choose_earlier_and_channel_can_be_changed():
     )
     assert series.snapshot.metadata.timestamp.minute == 4
     assert series.snapshot.metadata.wavelengths == (171,)
-    with pytest.raises(ValueError, match="absent"):
+    with pytest.raises(ValueError, match="snapshot_wavelength must be one of"):
         make_series(snapshot_time="2023-08-01", snapshot_wavelength=999)
 
 
@@ -119,41 +120,38 @@ def test_snapshot_reuses_overlay_and_matches_colors(monkeypatch):
         return original(*args, **kwargs)
 
     monkeypatch.setattr(foxes.Prediction, "plot_flux_map", plot)
-    ax = series.plot_light_curves(show_snapshot=True)
-    assert len(calls) == 1
+    ax = series.plot_light_curves(layout="overlay", show_snapshot=True)
+    assert len(calls) == 1 and calls[0]["aia_wavelength"] == 193  # One panel: the flux map over the AIA image.
     snapshot_ax = ax.figure.axes[1]
-    assert len(ax.figure.axes) == 4  # Curves, standard flux map, AIA, flux colorbar.
     assert snapshot_ax.get_position().x0 > ax.get_position().x0
-    assert snapshot_ax.images[0].origin == "lower"
+    aia_image, flux_image = snapshot_ax.images
+    assert aia_image.origin == flux_image.origin == "lower"
     from matplotlib.colors import LogNorm
-    assert isinstance(snapshot_ax.images[0].norm, LogNorm)
-    assert "aia_image" not in calls[0]
-    np.testing.assert_array_equal(snapshot_ax.images[0].get_array(), series.predictions[1].flux_map)
-    aia_ax = ax.figure.axes[2]
-    np.testing.assert_array_equal(aia_ax.images[0].get_array(), series.snapshot.aia_data[0])
-    assert not aia_ax.patches and not aia_ax.texts
-    assert aia_ax.get_position().x0 > snapshot_ax.get_position().x0
-    assert "AIA 193" in aia_ax.get_title()
-    assert "00:04:00" in aia_ax.get_title()
-    for label, rectangle in zip(snapshot_ax.texts, snapshot_ax.patches):
-        harpnum = int(label.get_text().splitlines()[0][1:])
-        curve = next(line for line in ax.lines if line.get_label() == f"HARP {harpnum}")
-        np.testing.assert_allclose(rectangle.get_edgecolor(), to_rgba(curve.get_color()))
-        np.testing.assert_allclose(to_rgba(label.get_color()), to_rgba(curve.get_color()))
+    assert isinstance(flux_image.norm, LogNorm)
+    np.testing.assert_array_equal(flux_image.get_array(), series.predictions[1].flux_map)
+    np.testing.assert_array_equal(aia_image.get_array(), series.snapshot.aia_data[0])
+    # The event is in the curves' title, so the panel says what it shows and when.
+    assert snapshot_ax.get_title() == "FOXES Flux over AIA 193 Å, 2023-08-01 00:04:00 UTC"
+    curve_colors = {_rgba(on_image(line.get_color())) for line in ax.lines if line.get_label().startswith("HARP ")}
     assert len(snapshot_ax.patches) == 2
-    assert any(line.get_label() == "AIA snapshot" for line in ax.lines)
+    assert {_rgba(patch.get_edgecolor()) for patch in snapshot_ax.patches} == curve_colors
+    assert sorted(number.get_text() for number in snapshot_ax.texts) == ["1", "2"]
+    assert all(prediction.aia_data is None for prediction in series.predictions)  # Only the snapshot is kept.
+    assert any(line.get_label() == "AIA Snapshot" for line in ax.lines)
+    assert [row[1] for row in table_rows(ax)[1:]] == ["200", "100"]  # Ranked by peak flux.
     plt.close(ax.figure)
 
 
 def test_toggle_and_selected_regions_keep_colors_stable():
     series = make_series(snapshot_time="2023-08-01 00:05")
-    plain_ax = series.plot_light_curves()
-    assert len(plain_ax.figure.axes) == 1
+    plain_ax = series.plot_light_curves(layout="overlay")
+    assert len(plain_ax.figure.axes) == 2  # The curves and the region table.
     color = next(line.get_color() for line in plain_ax.lines if line.get_label() == "HARP 200")
-    ax = series.plot_light_curves(show_snapshot=True, harpnums=[200])
+    ax = series.plot_light_curves(layout="overlay", show_snapshot=True, harpnums=[200], show_full_disk=False)
     assert len(ax.figure.axes[1].patches) == 1
     assert ax.lines[0].get_color() == color
-    assert ax.figure.axes[1].texts[0].get_text().startswith("#200")
+    number = next(row[0] for row in table_rows(ax)[1:] if row[1] == "200")
+    assert ax.figure.axes[1].texts[0].get_text() == number
     plt.close(plain_ax.figure)
     plt.close(ax.figure)
     with pytest.raises(ValueError, match="No AIA snapshot"):
@@ -163,11 +161,12 @@ def test_toggle_and_selected_regions_keep_colors_stable():
 def test_existing_axes_and_no_snapshot_harps_do_not_query(monkeypatch):
     series = make_series(snapshot_time="2023-08-01 00:05")
     monkeypatch.setattr(foxes.HARPProcessor, "fetch", lambda *args: pytest.fail("No query"))
-    fig, (left, right, aia) = plt.subplots(1, 3)
-    assert series.plot_light_curves(ax=left, snapshot_ax=right, aia_ax=aia, show_snapshot=True, harpnums=[]) is left
+    fig, (left, right) = plt.subplots(1, 2)
+    assert series.plot_light_curves(layout="overlay", ax=left, snapshot_ax=right, show_snapshot=True,
+                                    harpnums=[]) is left
     assert not right.patches
     with pytest.raises(ValueError, match="snapshot_ax"):
-        series.plot_light_curves(ax=left, show_snapshot=True)
+        series.plot_light_curves(layout="overlay", ax=left, show_snapshot=True)
     plt.close(fig)
 
 
@@ -196,31 +195,35 @@ def test_snapshot_is_independent_of_source_and_input_order():
 
 def test_uncertainties_on_bands_and_snapshot_labels_and_toggle():
     series = foxes.FOXESModel.predict_time_series(UncertainSnapshotModel(), observations(), snapshot_time="2023-08-01 00:05")
-    ax = series.plot_light_curves(show_snapshot=True)
+    ax = series.plot_light_curves(layout="overlay", show_snapshot=True, show_full_disk=False)
     assert len(ax.collections) == 2
-    assert "nominal 68% log-normal variance attribution" in ax.get_title()
-    assert all("±" in label.get_text() for label in ax.figure.axes[1].texts)
+    assert "68% Interval" in [text.get_text() for text in ax.get_legend().texts]
+    # A flat 1e-5 prediction peaks (first) at the start; this series has no GOES.
+    assert ax.get_title() == "Integrated FOXES Prediction Peak: M1.0 at 00:00"
+    assert "± std" in table_rows(ax)[0]
     curves = series.harp_light_curves()
-    for polygon, harpnum in zip(ax.collections, curves):
+    drawn = [int(line.get_label().split()[1]) for line in ax.lines if line.get_label().startswith("HARP ")]
+    assert drawn == [200, 100]  # Highest peak first; each band is drawn with its curve.
+    for polygon, harpnum in zip(ax.collections, drawn):
         sigma = curves[harpnum].flux_std.iloc[0]
-        flux = curves[harpnum].total_flux.iloc[0]
+        median = curves[harpnum].total_flux.iloc[0] + 1e-8  # Log-normal in the model's flux + 1e-8.
         ys = np.concatenate([path.vertices[:, 1] for path in polygon.get_paths()])
-        log_sigma = np.sqrt(np.log((1 + np.sqrt(1 + 4 * (sigma / flux) ** 2)) / 2))
-        assert min(ys) == pytest.approx(flux * np.exp(-log_sigma))
-        assert max(ys) == pytest.approx(flux * np.exp(log_sigma))
+        log_sigma = np.sqrt(np.log((1 + np.sqrt(1 + 4 * (sigma / median) ** 2)) / 2))
+        assert min(ys) == pytest.approx(median * np.exp(-log_sigma) - 1e-8)
+        assert max(ys) == pytest.approx(median * np.exp(log_sigma) - 1e-8)
     plt.close(ax.figure)
-    ax = series.plot_light_curves(show_snapshot=True, show_uncertainty=False)
+    ax = series.plot_light_curves(layout="overlay", show_snapshot=True, show_uncertainty=False)
     assert not ax.collections
-    assert all("±" not in label.get_text() for label in ax.figure.axes[1].texts)
+    assert "± std" not in table_rows(ax)[0]
     plt.close(ax.figure)
 
 
 def test_deterministic_model_never_fabricates_uncertainty():
     series = make_series(snapshot_time="2023-08-01 00:05")
-    ax = series.plot_light_curves(show_snapshot=True, show_uncertainty=True)
+    ax = series.plot_light_curves(layout="overlay", show_snapshot=True, show_uncertainty=True)
     assert not ax.collections
-    assert all("±" not in label.get_text() for label in ax.figure.axes[1].texts)
-    assert "variance attribution" not in ax.get_title()
+    assert "± std" not in table_rows(ax)[0]
+    assert "68% Interval" not in [text.get_text() for text in ax.get_legend().texts]
     plt.close(ax.figure)
 
 
@@ -236,3 +239,15 @@ def test_mixed_models_do_not_bridge_unknown_uncertainties():
             # Isolated known uncertainties must not shade across the middle sample.
             assert np.ptp(path.vertices[:, 0]) == 0
     plt.close(ax.figure)
+
+
+def table_rows(ax):
+    """The region table's text, header row first, without the colour-swatch column."""
+    table = next(panel.tables[0] for panel in ax.figure.axes if panel.tables)
+    cells = table.get_celld()
+    rows, columns = (1 + max(key[i] for key in cells) for i in (0, 1))
+    return [[cells[(row, column)].get_text().get_text() for column in range(1, columns)] for row in range(rows)]
+
+
+def _rgba(color):
+    return tuple(np.round(to_rgba(color), 6))

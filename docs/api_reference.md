@@ -32,6 +32,7 @@ fetcher uses; most people won't need them directly.
    HARPProcessor
    SXRProcessor
    parse_timestamp
+   JSOCEmailRequired
 ```
 
 ## 1. Get Data
@@ -127,4 +128,12 @@ fetcher uses; most people won't need them directly.
 
 ```{eval-rst}
 .. autofunction:: helio_foxes.parse_timestamp
+```
+
+## Errors
+
+### JSOCEmailRequired
+
+```{eval-rst}
+.. autoexception:: helio_foxes.JSOCEmailRequired
 ```

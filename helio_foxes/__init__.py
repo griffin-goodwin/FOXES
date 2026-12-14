@@ -13,6 +13,8 @@ from .api import (
     Prediction, PredictionTimeSeries,
     # Lower-level building blocks
     AIAProcessor, HARPProcessor, SXRProcessor, parse_timestamp,
+    # Errors
+    JSOCEmailRequired,
 )
 
 __all__ = [
@@ -20,4 +22,5 @@ __all__ = [
     "FOXESModel",
     "Prediction", "PredictionTimeSeries",
     "AIAProcessor", "HARPProcessor", "SXRProcessor", "parse_timestamp",
+    "JSOCEmailRequired",
 ]

@@ -125,6 +125,18 @@ inside each HARP is saved in `result.harp_contributions`. `result.ground_truth` 
 the matched measured GOES XRS-B flux in W/m², for comparison (`None` if no
 sample is available). GOES XRS-B covers the 1–8 Å band.
 
+HARP boxes are widened by `harp_bbox_expansion` on every side (0 by
+default) and extended outward toward the limb by `harp_limb_height`
+(0.1 R☉ by default, so a box at the limb reaches the image edge), both set on
+`ObservationFetcher`. To change them on an observation you already have,
+including one loaded from disk, redraw the boxes from their JSOC coordinates
+without fetching again:
+
+```python
+wider = observation.with_harp_boxes(bbox_expansion=0.2, limb_height=0.05)
+result = model.predict(wider)
+```
+
 Each HARP row contains `total_flux` and `flux_std` in W/m², alongside its
 region ID and bounding box. `flux_std` is the square root of the summed
 patch variance contributions inside the box. These are model-assigned
@@ -138,9 +150,9 @@ The current checkpoint also gives you nominal 68% and 95% full-disk
 `prediction_intervals`. The intervals are asymmetric in W/m² because the model’s predictive Gaussian and full-disk variance output are defined in normalized log10(flux + 1e-8) space. To calculate other prediction intervals, first compute mean ± z * sigma, with both quantities expressed in that same normalized space. Then inverse-transform each endpoint to W/m² by undoing the normalization, exponentiating with base 10, and subtracting the 1e-8 offset.
 
 Plot the contributions with `result.plot_uncertainty_map()`. HARP light-curve
-bands use an unshifted log-normal with each region's own flux as its median
-and its assigned raw variance. The regional calculation reuses the model's
-log-normal variance conversion; the resulting bounds are stored in W/m².
+bands are built the same way as the full-disk intervals: in the model's
+log10(flux + 1e-8) space, with each region's own flux as its median and its
+assigned raw variance. The resulting bounds are stored in W/m².
 See [Uncertainties](uncertainties.md) for the calculation and
 [Results](results.md) for full-disk coverage on the test set.
 
@@ -154,7 +166,7 @@ observations = fetcher.fetch_range(
     cadence="12min", save_dir="saved_observations", progress=True,
 )
 series = model.predict_time_series(observations)
-series.plot_light_curves(show_full_disk=True, show_observed=True)
+series.plot_light_curves()  # One panel per active region, strongest first.
 plt.show()
 
 series.full_disk_light_curve().to_csv("predictions.csv")
@@ -164,9 +176,55 @@ harp_curves = series.harp_light_curves()
 Full-disk light-curve tables use `total_flux` and `ground_truth` columns in
 W/m². When predictions have intervals, the tables also include `lower_68`,
 `upper_68`, `lower_95`, and `upper_95`, copied from each prediction.
-`plot_light_curves` reads the tables' `lower_68` and `upper_68` columns for
-shading, including the full-disk curve when `show_full_disk=True`.
+Both light-curve plots shade the tables' `lower_68`/`upper_68` bounds by
+default; `interval=95` uses `lower_95`/`upper_95`, and any other percentage
+(e.g. `interval=90`) is computed the same way at that level.
+Both layouts shade the active regions and the full disk.
+`show_uncertainty="harps"` or `"full_disk"` keeps just one of them, and
 `show_uncertainty=False` hides all shading.
+
+Both light-curve layouts draw the strongest eight active regions
+(`max_regions=8`, or `None` for all), ranked by their peak flux, each against
+the full-disk prediction and GOES. Their title gives the event: the peak of
+the integrated FOXES prediction and of GOES, with their flare classes.
+`layout` picks how:
+
+- `layout="grid"` (the default): a small panel per region, sharing both
+  axes, each headed by the region's number, HARP and NOAA numbers, and peak
+  class.
+- `layout="overlay"`: all regions on one chart, the `highlight=5` strongest
+  in colour and the rest in grey, numbered at their ends, with a table of
+  each region's peak below.
+
+A few options belong to one layout (`columns` to the grid; `highlight`,
+`show_table` and `ax` to the overlay), and passing one to the other layout
+raises an error.
+
+Add `show_snapshot=True` (after `predict_time_series(..., snapshot_time=...)`)
+for the flux map at that time, drawn over its AIA image, beside the curves
+and as tall as them, with the plotted regions boxed in the same colours and
+numbers.
+
+A single prediction can be drawn over any of its AIA channels the same way:
+`prediction.plot_flux_map(aia_wavelength=193)`. `flux_opacity` (0.9 by
+default) sets how opaque the strongest patches are. Predictions from
+`predict` keep their AIA images for this; the ones in a time series don't,
+to save memory.
+
+The HARP records sometimes skip a region for a record or two, often at the
+limb. When the region is seen on both sides of such a gap within `max_gap`
+(default `"1h"`), `harp_light_curves` and both light-curve plots borrow its
+nearest box to fill the gap. The flux there still comes from that time's own
+map. The `filled_box` column marks these rows, and the snapshot maps draw
+their boxes dashed. Change the limit with, e.g., `max_gap="30min"`, or turn
+filling off with `fill_gaps=False`.
+
+Every plot takes `theme="dark"` for a black background (or `"light"` for
+white). By default the plots follow your matplotlib style, so
+`plt.style.use("dark_background")` makes them all dark.
+
+The [Gallery](gallery.md) shows each of these on a real flare, with the code
+that drew it.
 
 Observations are downloaded and processed one at a time, so long ranges won't
 fill up your memory. Anything already in `save_dir` is reused instead of
@@ -186,6 +244,24 @@ downloading anything:
 saved = helio_foxes.load_observations("saved_observations")
 series = model.predict_time_series(saved)
 ```
+
+`fetch` takes `save_dir` too, with the same file names, so one time and a
+range can share a folder: `fetcher.fetch(time, save_dir="saved_observations")`
+loads the time if it's saved there and downloads and saves it if not. That
+also lets you add the snapshot after the fact, for example at the peak:
+
+```python
+peak = max(series.predictions, key=lambda p: p.total_flux).metadata.timestamp
+series = series.with_snapshot(fetcher.fetch(peak, save_dir="saved_observations"))
+series.plot_light_curves(show_snapshot=True)
+```
+
+If JSOC drops the connection, the fetcher tries again (twice by default, set
+with `ObservationFetcher(retries=...)`), and a range picks up where it
+stopped. To follow the downloads in your own way instead of with
+`progress=True`, pass `on_progress=`, a function called as
+`on_progress(done, total, message)`; the MCP server uses it to report
+progress to the AI client.
 
 ## Use Your Own Data
 

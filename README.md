@@ -37,7 +37,8 @@ data tools, training code, and evaluation workflows.
 for getting started, checkpoint downloads, examples, results, and the API reference.
 
 [Current model results](https://griffin-goodwin.github.io/FOXES/results.html) ·
-[Uncertainty calculation](https://griffin-goodwin.github.io/FOXES/uncertainties.html)
+[Uncertainty calculation](https://griffin-goodwin.github.io/FOXES/uncertainties.html) ·
+[Changelog](CHANGELOG.md)
 
 ## Install
 
@@ -58,6 +59,33 @@ for your first prediction.
 [Model demo](https://huggingface.co/spaces/griffingoodwin04/FOXES-model) ·
 [Dataset](https://huggingface.co/datasets/griffingoodwin04/FOXES-Data)
 
+## MCP server
+
+FOXES also runs as a [Model Context Protocol](https://modelcontextprotocol.io)
+server, so an AI assistant can make predictions, attribute flux to active
+regions, and draw flux maps and light curves. Every number comes from the
+`helio_foxes` API.
+
+To install and start it with one command, with no Python needed (macOS and
+Linux):
+
+```bash
+curl -LsSf https://raw.githubusercontent.com/griffin-goodwin/FOXES/main/scripts/run_foxes_mcp.sh | bash
+```
+
+It installs `helio-foxes` in a conda environment you name (offering to
+install conda if you don't have it), or with [uv](https://docs.astral.sh/uv/)
+if you'd rather not use conda. It then adds the server to the MCP clients you
+have (Claude Code, Codex, Gemini CLI, Cursor, VS Code), and serves
+`http://127.0.0.1:8123/mcp/`. If `helio-foxes` is already installed:
+
+```bash
+export JSOC_EMAIL=you@example.com
+helio-foxes-mcp            # serves http://127.0.0.1:8123/mcp/
+```
+
+See the [MCP server guide](https://griffin-goodwin.github.io/FOXES/mcp.html).
+
 ## Citation
 
 If you use this code or data in your work, please cite:
@@ -67,7 +95,7 @@ If you use this code or data in your work, please cite:
     title           = {{FOXES: A Framework For Operational X-ray Emission Synthesis}},
     institution     = {Frontier Development Lab (FDL)},
     repository-code = {https://github.com/griffin-goodwin/FOXES},
-    version         = {v2.0.4},
+    version         = {v2.0.5},
     year            = {2026}
 }
 ```

@@ -306,7 +306,7 @@ cover paths requiring user data or live sources.
 | `SXRProcessor` | Independent `fetch`, tolerance, and satellite selection in the independent-source recipe |
 | `FOXESModel` | Selected reusable predictor; `predict`, `predict_time_series`; direct constructor in the local-FITS recipe |
 | `Prediction` | `total_flux`, `flux_map`, `prediction_intervals`, `flux_std_map`, `harp_contributions`, metadata, and `ground_truth`; new box sums from existing map in the prediction-reuse recipe |
-| `PredictionTimeSeries` | Full series, `full_disk_light_curve`, `harp_light_curves`, `plot_light_curves`, retained snapshot; construction from existing predictions in the prediction-reuse recipe |
+| `PredictionTimeSeries` | Full series, `full_disk_light_curve`, `harp_light_curves`, `plot_light_curves` (grid or overlay layout), retained snapshot; construction from existing predictions in the prediction-reuse recipe |
 | `load_observations` | Full one-minute archive replay |
 | `parse_timestamp` | Practical string/NumPy formats, offsets, UTC interpretation, and a rejected ambiguous date |
 | `Prediction.plot_flux_map` | Selected-model flux contributions (the current uncertainty model by default), HARP boxes, AIA background, explicit regions and label/color controls |

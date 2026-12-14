@@ -1,4 +1,4 @@
-"""Regional variance aggregation and its optional plot labels."""
+"""Regional variance aggregation and its region table."""
 
 import matplotlib
 matplotlib.use("Agg")
@@ -63,15 +63,15 @@ def test_prediction_rejects_invalid_uncertainty_maps(uncertainty, match):
 
 @pytest.mark.parametrize("show_uncertainty", [False, True])
 @pytest.mark.parametrize("with_uncertainty", [False, True])
-def test_uncertainty_label_toggle_does_not_change_results(show_uncertainty, with_uncertainty):
+def test_uncertainty_column_toggle_does_not_change_results(show_uncertainty, with_uncertainty):
     result = prediction([box()], with_uncertainty=with_uncertainty)
-    ax = result.plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0,
-        show_harp_uncertainty=show_uncertainty)
-    text = "#1234\n1.00e-07"
-    if show_uncertainty and with_uncertainty:
-        text += "\n± 1.30e-08"
-    assert ax.texts[0].get_text() == text
+    ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=0, show_harp_uncertainty=show_uncertainty)
+    header, row = table_rows(ax)
+    assert ax.texts[0].get_text() == "1"
+    assert row[:3] == ["1", "1234", "1.00e-07"]
+    assert ("± std" in header) is (show_uncertainty and with_uncertainty)
+    if "± std" in header:
+        assert row[header.index("± std")] == "1.3e-08"
     assert result.harp_contributions[0]["flux_std"] == (pytest.approx(13e-9) if with_uncertainty else None)
     plt.close(ax.figure)
 
@@ -81,145 +81,38 @@ def test_explicit_boxes_get_uncertainty_from_prediction_map(monkeypatch):
     result = prediction(None, metadata=metadata)
     monkeypatch.setattr(helio_foxes.HARPProcessor, "fetch", lambda *a, **kw: pytest.fail("Plot must not query"))
     ax = result.plot_flux_map(min_harp_flux=0, harp_regions=[box(top=50, height=50)])
-    assert ax.texts[0].get_text() == "#1234\n3.00e-08\n± 5.00e-09"
+    header, row = table_rows(ax)
+    assert row[header.index("Flux (W/m²)")] == "3.00e-08"
+    assert row[header.index("± std")] == "5.0e-09"
     assert result.harp_contributions is None
     plt.close(ax.figure)
 
 
-def test_manual_offsets_keep_uncertainty_labels_readable_after_resize():
-    regions = [box(10000 + i, left=48 + i * 2, top=48, width=1, height=1)
-               for i in range(3)]
-    result = helio_foxes.Prediction(total_flux=4.096e-6, flux_map=np.full((64, 64), 1e-9),
-                              flux_std_map=np.full((64, 64), 2e-10), harp_contributions=regions)
-    offsets = {10000: (-100, 30), 10001: (0, -70), 10002: (100, 30)}
-    ax = result.plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0,
-        harp_label_offsets=offsets, harp_label_fontsize=10)
-    for size, dpi in [((7, 6), 100), ((5.5, 5.5), 150)]:
-        ax.figure.set_size_inches(*size)
-        ax.figure.set_dpi(dpi)
-        ax.figure.canvas.draw()
-        renderer = ax.figure.canvas.get_renderer()
-        bounds = ax.get_window_extent(renderer)
-        boxes = [label.get_bbox_patch().get_window_extent(renderer) for label in ax.texts]
-        for i, (label, extent) in enumerate(zip(ax.texts, boxes)):
-            assert label.get_fontsize() == 10
-            assert "± " in label.get_text()
-            assert label.get_position() == offsets[int(label.get_text().splitlines()[0].lstrip("#"))]
-            assert extent.x0 >= bounds.x0 and extent.x1 <= bounds.x1
-            assert extent.y0 >= bounds.y0 and extent.y1 <= bounds.y1
-            assert all(not extent.overlaps(other) for other in boxes[:i])
+def test_numbers_sit_in_the_top_left_corner_of_their_boxes_by_flux_rank():
+    regions = [box(1, top=50, height=50), box(2, height=50), box(3, width=50, height=50)]  # 3e-8, 7e-8, 3e-8
+    ax = prediction(regions).plot_flux_map(min_harp_flux=0, harp_label_fontsize=10)
+    for number, patch in zip(ax.texts, ax.patches):
+        corner = patch.get_bbox()
+        assert number.xy == (corner.x0, corner.y1)
+        assert number.get_ha() == "left" and number.get_va() == "top"
+        assert number.xyann == (1.5, -1.5)  # Just inside the box.
+        assert number.get_fontsize() == 10
+    assert [number.get_text() for number in ax.texts] == ["1", "2", "3"]
+    assert [row[1] for row in table_rows(ax)[1:]] == ["2", "1", "3"]  # Most flux first; ties by HARP number.
     plt.close(ax.figure)
 
 
-@pytest.mark.parametrize("top,left", [(45, 45), (0, 0), (90, 90)])
-@pytest.mark.parametrize("with_uncertainty", [False, True])
-def test_colliding_labels_shift_without_overlap_or_font_shrinking(top, left, with_uncertainty):
-    regions = [box(10000 + i, top=top, left=left, width=3, height=3) for i in range(4)]
-    result = helio_foxes.Prediction(
-        total_flux=4.096e-6, flux_map=np.full((64, 64), 1e-9), harp_contributions=regions,
-        flux_std_map=np.full((64, 64), 2e-10) if with_uncertainty else None,
-    )
-    ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=0, harp_label_fontsize=10)
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    bounds = [label.get_bbox_patch().get_window_extent(renderer) for label in ax.texts]
-    assert len(bounds) == 4
-    assert not ax.texts[0].arrow_patch.get_visible()
-    for i, label in enumerate(ax.texts):
-        assert label.get_visible()
-        assert label.get_fontsize() == 10
-        assert ("±" in label.get_text()) is with_uncertainty
-        assert all(not bounds[i].overlaps(other) for other in bounds[:i])
-        if i:
-            assert label.arrow_patch.get_visible()
+def test_hidden_regions_are_counted_in_the_table_title():
+    ax = prediction([box(1, top=50, height=50), box(2, height=50)]).plot_flux_map(min_harp_flux=5e-8)
+    table_ax = next(panel for panel in ax.figure.axes if panel.tables)
+    assert table_ax.get_title(loc="left") == "HARPs by Predicted Flux (Top 1 of 2)"
+    assert [row[1] for row in table_rows(ax)[1:]] == ["2"]
     plt.close(ax.figure)
 
 
-def test_small_label_overlap_gets_a_small_nudge_instead_of_a_full_height_jump():
-    result = prediction([box(10000, top=30, left=20, width=5, height=5),
-                         box(10001, top=30, left=20, width=5, height=5)])
-    ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=0, harp_label_max_shift=0)
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    height = ax.texts[0].get_bbox_patch().get_window_extent(renderer).height / renderer.points_to_pixels(1)
-    plt.close(ax.figure)
-
-    # Start the second label just one point inside the first label's bottom edge.
-    start = (3, -3 - height + 1)
-    ax = result.plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0,
-        harp_label_offsets={10001: start})
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    first, second = [label.get_bbox_patch().get_window_extent(renderer) for label in ax.texts]
-    assert not first.overlaps(second)
-    displacement = np.linalg.norm(np.asarray(ax.texts[1].get_position()) - start)
-    assert 0 < displacement <= 8
-    assert displacement < height / 2
-    plt.close(ax.figure)
-
-
-@pytest.mark.parametrize("max_shift", [0, 8, 24])
-def test_automatic_label_movement_stays_within_limit(max_shift):
-    regions = [box(10000 + i, top=45, left=45, width=3, height=3) for i in range(6)]
-    result = prediction(regions)
-    ax = result.plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0,
-        harp_label_max_shift=max_shift)
-    for label in ax.texts:
-        corner_offset = (-3 if label.get_ha() == "right" else 3,
-                         3 if label.get_va() == "bottom" else -3)
-        assert np.linalg.norm(np.asarray(label.get_position()) - corner_offset) <= max_shift
-        assert label.get_visible()
-    plt.close(ax.figure)
-
-
-@pytest.mark.parametrize("max_shift", [-1, np.inf, np.nan])
-def test_invalid_label_shift_limit_is_rejected(max_shift):
-    with pytest.raises(ValueError, match="harp_label_max_shift must be finite and nonnegative"):
-        prediction([]).plot_flux_map(harp_label_max_shift=max_shift)
-
-
-@pytest.mark.parametrize("top,left", [(10, 10), (10, 75), (75, 10), (75, 75)])
-def test_default_label_is_outside_its_box_at_a_corner(top, left):
-    ax = prediction([box(top=top, left=left, width=10, height=10)]).plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0)
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    label = ax.texts[0]
-    region = ax.patches[0].get_bbox()
-    assert label.xy[0] in (region.x0, region.x1)
-    assert label.xy[1] in (region.y0, region.y1)
-    text_bounds = label.get_bbox_patch().get_window_extent(renderer)
-    box_bounds = ax.patches[0].get_window_extent(renderer)
-    assert text_bounds.x1 < box_bounds.x0 or text_bounds.x0 > box_bounds.x1
-    assert text_bounds.y1 < box_bounds.y0 or text_bounds.y0 > box_bounds.y1
-    plt.close(ax.figure)
-
-
-def test_other_corners_are_tried_before_nudges():
-    ax = prediction([box(10000, top=40, left=40, width=20, height=20),
-                                       box(10001, top=40, left=40, width=20, height=20)]).plot_flux_map(
-        show_harp_boxes=True, min_harp_flux=0, harp_label_fontsize=10)
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    first, second = ax.texts
-    assert first.xy != second.xy
-    assert all(abs(value) == 3 for value in second.get_position())
-    assert not first.get_bbox_patch().get_window_extent(renderer).overlaps(
-        second.get_bbox_patch().get_window_extent(renderer),
-    )
-    plt.close(ax.figure)
-
-
-def test_small_harp_label_avoids_a_larger_preceding_box():
-    result = prediction([box(10000, top=40, left=40, width=20, height=20),
-                         box(10001, top=39, left=61, width=2, height=2)])
-    ax = result.plot_flux_map(show_harp_boxes=True, min_harp_flux=0)
-    ax.figure.canvas.draw()
-    renderer = ax.figure.canvas.get_renderer()
-    for label in ax.texts:
-        bounds = label.get_bbox_patch().get_window_extent(renderer)
-        assert all(not bounds.overlaps(region.get_window_extent(renderer)) for region in ax.patches)
-    plt.close(ax.figure)
+def table_rows(ax):
+    """The region table's text, header row first, without the colour-swatch column."""
+    table = next(panel.tables[0] for panel in ax.figure.axes if panel.tables)
+    cells = table.get_celld()
+    rows, columns = (1 + max(key[i] for key in cells) for i in (0, 1))
+    return [[cells[(row, column)].get_text().get_text() for column in range(1, columns)] for row in range(rows)]

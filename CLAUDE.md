@@ -68,3 +68,22 @@ link.
    (`tutorials/foxes_images/<name>.png`) and a link to
    open: the `Open in a browser` link if the tool returned one,
    otherwise the `localhost` link.
+
+## Changelog
+
+When you change the `helio_foxes` package in a way someone using it would
+notice (a new feature or option, a changed default or behaviour, something
+renamed or removed, a bug fix), add an entry to `CHANGELOG.md` under
+`## Unreleased`, in the section that fits: Added, Changed, Removed or Fixed.
+Create the section if it isn't there yet.
+
+- Write for someone using the package: what they can do now, or what they
+  have to change in their code. Name the method or option.
+- Start the entry with **Breaking:** if code written for the last release
+  would stop working.
+- Skip changes nobody using the package would see: internal refactors,
+  tests, and documentation-only edits.
+- If you change something that already has an Unreleased entry, update that
+  entry instead of adding another.
+- Leave the heading as `## Unreleased`. The person renames it to the version
+  and date when they release.

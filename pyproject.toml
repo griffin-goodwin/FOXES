@@ -36,6 +36,8 @@ dependencies = [
   "itipy==0.1.1",
   # ITI imports aiapy.calibrate.util, which moved in aiapy 0.11.
   "aiapy>=0.10.2,<0.11",
+  # The MCP server (helio_foxes.mcp and the helio-foxes-mcp command).
+  "fastmcp>=4.2,<5",
 ]
 
 [project.urls]
@@ -43,6 +45,7 @@ Documentation = "https://griffin-goodwin.github.io/FOXES/"
 Source = "https://github.com/griffin-goodwin/FOXES"
 Issues = "https://github.com/griffin-goodwin/FOXES/issues"
 Releases = "https://github.com/griffin-goodwin/FOXES/releases"
+Changelog = "https://github.com/griffin-goodwin/FOXES/blob/main/CHANGELOG.md"
 Demo = "https://huggingface.co/spaces/griffingoodwin04/FOXES-model"
 Dataset = "https://huggingface.co/datasets/griffingoodwin04/FOXES-Data"
 
@@ -63,11 +66,14 @@ dev = [
   "ipykernel",
 ]
 
+[project.scripts]
+helio-foxes-mcp = "helio_foxes.mcp.server:main"
+
 [tool.setuptools]
 include-package-data = false
 
 [tool.setuptools.packages.find]
-include = ["helio_foxes", "forecasting", "training", "data", "download"]
+include = ["helio_foxes", "helio_foxes.*", "forecasting", "training", "data", "download"]
 
 [tool.setuptools.package-data]
 data = ["calibration/*.csv", "calibration/*.md", "calibration/LICENSE-ITI.txt"]
