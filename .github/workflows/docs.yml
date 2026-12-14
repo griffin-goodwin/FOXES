@@ -30,6 +30,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      # The gallery and MCP screenshots are LFS files. Download only those,
+      # not the model checkpoints that a full LFS checkout would pull.
+      - name: Download documentation images from LFS
+        run: git lfs pull --include="docs/_static/**"
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
