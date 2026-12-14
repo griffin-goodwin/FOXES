@@ -15,6 +15,8 @@ Keeping this file up to date:
 
 ## Unreleased
 
+## 2.0.6 (2026-12-14)
+
 ### Added
 
 - **MCP server.** FOXES runs as a [Model Context Protocol](https://modelcontextprotocol.io)
